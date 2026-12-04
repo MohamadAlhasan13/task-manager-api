@@ -3,7 +3,7 @@ spring:
     name: task-manager-api
   datasource:
     # Supabase PostgreSQL (or local Postgres from docker-compose.yml). Never commit real values.
-    url: ${DB_URL:jdbc:postgresql://localhost:5432/taskmanager}
+    url: ${DB_URL:jdbc:postgresql://localhost:5433/taskmanager}
     username: ${DB_USERNAME:taskmanager}
     password: ${DB_PASSWORD:taskmanager}
   jpa:

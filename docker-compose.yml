@@ -8,7 +8,7 @@ services:
       POSTGRES_USER: taskmanager
       POSTGRES_PASSWORD: taskmanager
     ports:
-      - "5432:5432"
+      - "5433:5432"   # host port 5433 avoids clashing with any locally installed PostgreSQL
     volumes:
       - pgdata:/var/lib/postgresql/data
 volumes:
