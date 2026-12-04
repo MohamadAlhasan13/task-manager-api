@@ -1,0 +1,21 @@
+# 8. Decision Log
+
+Short log of decisions and corrections made during AI-assisted development (spec section 16: "Maintain a short log of prompts, decisions and corrections").
+
+| ID | Date | Decision / correction | Reason |
+|---|---|---|---|
+| D-01 | 2026-12-04 | Spring Boot 4.2.0 / Java 21 generated with Spring Initializr. The generated `pom.xml` said `4.2.0.RELEASE`; corrected to `4.2.0` | Maven Central publishes Boot 4 without the `.RELEASE` suffix, so the build couldn't resolve it |
+| D-02 | 2026-12-04 | Maven builds on the dev laptop use `MAVEN_OPTS=-Djavax.net.ssl.trustStoreType=Windows-ROOT` | Antivirus HTTPS scanning re-signs traffic; Java didn't trust it. This uses the Windows certificate store instead of disabling checks |
+| D-03 | 2026-12-04 | Frontend uses **TypeScript 5.9.3**, not 7.0.2 | Avast blocked the TypeScript 7.0.2 package as malicious. We didn't bypass the block. 5.9.3 fully supports the stack; upgrading later is one line once 7.x is confirmed safe |
+| D-04 | 2026-12-04 | `"strict": true` set explicitly in both tsconfig files | TS 7 enables strict mode by default; 5.9 does not. Keeps the same safety checks |
+| D-05 | 2026-12-04 | Local Docker PostgreSQL on host port **5433** | Port 5432 was already used on the dev laptop |
+| D-06 | 2026-12-04 | API runs on port **8081** on the dev laptop (default stays 8080 via `PORT`) | Port 8080 is used by a local Oracle XE install |
+| D-07 | 2026-12-04 | Testcontainers integration test is skipped when Docker isn't running (`disabledWithoutDocker`) | Lets the web-layer tests run anywhere; full tests run when Docker is on (always in CI) |
+| D-08 | 2026-12-04 | JWT kept in React memory only; no refresh token | Spec section 11 (V1): require login after reload |
+| D-09 | 2026-12-04 | Non-members get **404**, members without permission get **403**, changes to archived projects get **409** | Spec: 404 for "missing or inaccessible"; 409 for conflicts. Hides the existence of other people's projects |
+| D-10 | 2026-12-04 | Status and priority stored as `varchar` + CHECK, not PostgreSQL enums | Simpler migrations; maps directly to Java enums |
+| D-11 | 2026-12-04 | Assignee membership enforced in the service layer; member removal unassigns tasks in the same transaction | Spec section 8 says to enforce it in the service layer |
+| D-12 | 2026-12-04 | Design documents kept in `task-manager-api/docs/design` as Markdown with Mermaid diagrams | Versioned with the code, reviewed in a PR, rendered by GitHub |
+
+## Open assumptions (need team lead confirmation)
+See the "Open questions" section of the [requirements summary](01-requirements-summary.md#open-questions-for-the-team-lead): un-archiving, ownership transfer, editing/deleting comments, JWT lifetime.
