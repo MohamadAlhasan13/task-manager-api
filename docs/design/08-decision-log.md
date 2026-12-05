@@ -16,6 +16,7 @@ Short log of decisions and corrections made during AI-assisted development (spec
 | D-10 | 2026-12-04 | Status and priority stored as `varchar` + CHECK, not PostgreSQL enums | Simpler migrations; maps directly to Java enums |
 | D-11 | 2026-12-04 | Assignee membership enforced in the service layer; member removal unassigns tasks in the same transaction | Spec section 8 says to enforce it in the service layer |
 | D-12 | 2026-12-04 | Design documents kept in `task-manager-api/docs/design` as Markdown with Mermaid diagrams | Versioned with the code, reviewed in a PR, rendered by GitHub |
+| D-13 | 2026-12-05 | Spring profiles `local` (default) and `prod`; local reads `LOCAL_DB_*` with docker defaults, prod reads required `DB_*` with no defaults | Team lead review: separate local and production config. A machine-wide `DB_PASSWORD` broke local startup; a missing prod variable must fail fast instead of falling back to localhost |
 
 ## Open assumptions (need team lead confirmation)
 See the "Open questions" section of the [requirements summary](01-requirements-summary.md#open-questions-for-the-team-lead): un-archiving, ownership transfer, editing/deleting comments, JWT lifetime.

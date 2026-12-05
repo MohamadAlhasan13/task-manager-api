@@ -1,0 +1,19 @@
+# Deployed environments (test/staging/production) on Supabase PostgreSQL.
+# Activate with SPRING_PROFILES_ACTIVE=prod.
+# Every value comes from environment variables and has NO default: if one is missing,
+# the application fails at startup instead of silently connecting somewhere else.
+spring:
+  datasource:
+    url: ${DB_URL}              # e.g. jdbc:postgresql://<host>:5432/postgres?sslmode=require
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+    hikari:
+      maximum-pool-size: ${DB_POOL_SIZE:5}   # Supabase poolers limit connections
+
+app:
+  cors:
+    allowed-origins: ${FRONTEND_ORIGIN}      # e.g. https://tasks.example.com
+
+server:
+  # Behind an HTTPS proxy / load balancer: trust X-Forwarded-* headers
+  forward-headers-strategy: framework

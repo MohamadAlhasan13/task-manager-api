@@ -121,12 +121,17 @@ Supabase Row Level Security is **not** used for this authorization (spec: don't 
 Production deployment needs explicit approval (spec section 18).
 
 ## Configuration and secrets
-| Variable | Used by | Example |
-|---|---|---|
-| `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | API | Supabase JDBC connection |
-| `JWT_SECRET`, `JWT_EXPIRATION_MINUTES` | API | 32+ random bytes; 60 |
-| `FRONTEND_ORIGIN` | API (CORS) | `http://localhost:5173` |
-| `PORT` | API | `8080` |
-| `VITE_API_URL` | Frontend | `http://localhost:8080` |
+The API has two Spring profiles. `local` is the default and uses the docker-compose database. `prod` uses Supabase and is selected with `SPRING_PROFILES_ACTIVE=prod`.
+
+| Variable | Used by | Profile | Example |
+|---|---|---|---|
+| `SPRING_PROFILES_ACTIVE` | API | all | unset (= `local`) or `prod` |
+| `LOCAL_DB_URL`, `LOCAL_DB_USERNAME`, `LOCAL_DB_PASSWORD` | API | local (optional) | default `jdbc:postgresql://localhost:5433/taskmanager`, `taskmanager`/`taskmanager` |
+| `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | API | prod (**required**) | Supabase JDBC connection |
+| `DB_POOL_SIZE` | API | prod (optional) | `5` |
+| `JWT_SECRET`, `JWT_EXPIRATION_MINUTES` | API | all (Phase 2) | 32+ random bytes; 60 |
+| `FRONTEND_ORIGIN` | API (CORS) | local optional, prod **required** | `http://localhost:5173` |
+| `PORT` | API | all | `8080` |
+| `VITE_API_URL` | Frontend | - | `http://localhost:8080` |
 
 Real values live in environment variables or git-ignored `.env` files; only `.env.example` files are committed.

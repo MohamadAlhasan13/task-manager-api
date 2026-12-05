@@ -1,11 +1,15 @@
+# Settings shared by every environment.
+# Environment-specific values live in application-local.yml and application-prod.yml.
+# The active profile comes from SPRING_PROFILES_ACTIVE; without it the "local" profile is used.
 spring:
   application:
     name: task-manager-api
-  datasource:
-    # Supabase PostgreSQL (or local Postgres from docker-compose.yml). Never commit real values.
-    url: ${DB_URL:jdbc:postgresql://localhost:5433/taskmanager}
-    username: ${DB_USERNAME:taskmanager}
-    password: ${DB_PASSWORD:taskmanager}
+  profiles:
+    default: local
+  autoconfigure:
+    # Authentication is JWT-based (Phase 2). Without this, Spring Boot creates an
+    # in-memory user and logs a generated password at startup.
+    exclude: org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration
   jpa:
     open-in-view: false
     hibernate:
@@ -20,7 +24,6 @@ spring:
 
 server:
   port: ${PORT:8080}
-
-app:
-  cors:
-    allowed-origins: ${FRONTEND_ORIGIN:http://localhost:5173}
+  error:
+    include-stacktrace: never
+    include-message: never

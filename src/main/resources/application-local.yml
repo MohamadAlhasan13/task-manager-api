@@ -1,0 +1,14 @@
+# Local development profile (the default when SPRING_PROFILES_ACTIVE is not set).
+# Connects to the PostgreSQL container from docker-compose.yml.
+# These are throwaway development credentials, not secrets. They are fixed on purpose
+# so that unrelated machine-wide variables such as DB_PASSWORD can't override them.
+# To use a different local database, set LOCAL_DB_URL / LOCAL_DB_USERNAME / LOCAL_DB_PASSWORD.
+spring:
+  datasource:
+    url: ${LOCAL_DB_URL:jdbc:postgresql://localhost:5433/taskmanager}
+    username: ${LOCAL_DB_USERNAME:taskmanager}
+    password: ${LOCAL_DB_PASSWORD:taskmanager}
+
+app:
+  cors:
+    allowed-origins: ${FRONTEND_ORIGIN:http://localhost:5173}
