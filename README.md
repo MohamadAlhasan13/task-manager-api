@@ -84,6 +84,8 @@ Every error uses the same JSON body:
 - CORS allows only `FRONTEND_ORIGIN`.
 - In Supabase, enable RLS with no policies on the app tables so the public Data API can't read them. The backend connects as the database owner and enforces authorization itself.
 
+Latest full build and test run: [docs/test-results.md](docs/test-results.md).
+
 ## Continuous integration
 `.github/workflows/ci.yml` runs on every push and pull request to `develop` and `main`. It sets up JDK 21 (Temurin) with a Maven cache, then runs `./mvnw -B verify`, which compiles, runs every test including the Testcontainers one, and packages the jar. Surefire reports are uploaded as an artifact.
 
