@@ -50,10 +50,13 @@ DB_USERNAME=... DB_PASSWORD=... FRONTEND_ORIGIN=https://<frontend> ./mvnw spring
 ```
 ./mvnw test
 ```
-- `HealthControllerTest`: web-layer test (security rules, CORS, error format). No database needed.
+- `HealthControllerTest`: web-layer test (public and protected routes, CORS allow and deny, 401 format). No database needed.
+- `JsonSecurityErrorHandlerTest`: unit test of the filter-chain 401/403 JSON bodies.
 - `GlobalExceptionHandlerTest`: one test per error type (400, 401, 403, 404, 405, 415, 409, non-standard codes, 500 without leaked details).
 - `ConfigurationProfilesTest`: checks that the base config has no connection details, that local uses only local defaults, and that prod takes everything from required variables.
-- `TaskManagerApiApplicationTests`: starts the full app against a throwaway Postgres container. Requires Docker and is skipped when Docker isn't running.
+- `TaskManagerApiApplicationTests`: starts the full app on a random port against a throwaway Postgres container. It checks that the container is used and not the dev database, that Flyway ran, and real HTTP calls to the public and protected endpoints. Requires Docker and is skipped when Docker isn't running.
+
+Mockito is loaded as a JVM agent by surefire (see `pom.xml`), so tests don't print the self-attach warning.
 
 ## Error format
 Every error uses the same JSON body:
