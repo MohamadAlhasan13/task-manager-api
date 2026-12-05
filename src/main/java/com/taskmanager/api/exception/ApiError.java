@@ -1,5 +1,6 @@
 package com.taskmanager.api.exception;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import java.time.Instant;
 import java.util.Map;
 
@@ -8,6 +9,7 @@ import java.util.Map;
  *
  * @param fieldErrors field name to message; only present for 400 validation errors
  */
+@JsonInclude(JsonInclude.Include.NON_NULL)
 public record ApiError(
 		Instant timestamp,
 		int status,

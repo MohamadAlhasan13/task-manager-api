@@ -51,6 +51,7 @@ DB_USERNAME=... DB_PASSWORD=... FRONTEND_ORIGIN=https://<frontend> ./mvnw spring
 ./mvnw test
 ```
 - `HealthControllerTest`: web-layer test (security rules, CORS, error format). No database needed.
+- `GlobalExceptionHandlerTest`: one test per error type (400, 401, 403, 404, 405, 415, 409, non-standard codes, 500 without leaked details).
 - `ConfigurationProfilesTest`: checks that the base config has no connection details, that local uses only local defaults, and that prod takes everything from required variables.
 - `TaskManagerApiApplicationTests`: starts the full app against a throwaway Postgres container. Requires Docker and is skipped when Docker isn't running.
 
@@ -60,6 +61,16 @@ Every error uses the same JSON body:
 { "timestamp": "...", "status": 400, "error": "Bad Request", "message": "Validation failed",
   "path": "/api/...", "fieldErrors": { "title": "must not be blank" } }
 ```
+`fieldErrors` only appears on validation errors. `GlobalExceptionHandler` extends Spring's `ResponseEntityExceptionHandler`, so each error keeps its real status code:
+
+| Status | When |
+|---|---|
+| 400 | Validation failure, malformed JSON, missing or mistyped parameter |
+| 401 / 403 | No or invalid token / authenticated but not allowed (filter chain or `@PreAuthorize`) |
+| 404 | Unknown route or `ResponseStatusException(NOT_FOUND)` |
+| 405 / 415 | Wrong HTTP method (with an `Allow` header) / unsupported `Content-Type` |
+| 409 etc. | Any `ResponseStatusException` keeps its status and reason |
+| 500 | Unexpected errors only. The client sees `"Unexpected error"` and the details go to the log |
 
 ## Security notes
 - Secrets come from environment variables only. Never commit `.env`.
