@@ -1,5 +1,7 @@
 # Task Manager API
 
+[![CI](https://github.com/MohamadAlhasan13/task-manager-api/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/MohamadAlhasan13/task-manager-api/actions/workflows/ci.yml)
+
 Spring Boot REST API for the Task Management System training project.
 
 **Status:** Phase 1 starter. It has the project structure, security setup, error format and a health endpoint. There are no business features yet.
@@ -81,3 +83,10 @@ Every error uses the same JSON body:
 - Passwords are hashed with BCrypt (`PasswordEncoder` bean).
 - CORS allows only `FRONTEND_ORIGIN`.
 - In Supabase, enable RLS with no policies on the app tables so the public Data API can't read them. The backend connects as the database owner and enforces authorization itself.
+
+## Continuous integration
+`.github/workflows/ci.yml` runs on every push and pull request to `develop` and `main`. It sets up JDK 21 (Temurin) with a Maven cache, then runs `./mvnw -B verify`, which compiles, runs every test including the Testcontainers one, and packages the jar. Surefire reports are uploaded as an artifact.
+
+## Git workflow
+- `main` holds released phases. Never push or merge into it directly; the team lead merges `develop` → `main` after approval.
+- `develop` is the integration branch. Every feature or fix gets its own branch from `develop` (`feature/...`, `fix/...`, `test/...`, `ci/...`), and a PR back into `develop` after review and a green CI run.
