@@ -20,13 +20,17 @@ The full request/response examples will live in the Postman collection (`docs/po
 | 200 | Successful read or update |
 | 201 | Created (register, project, member, task, comment) |
 | 204 | Deleted (task, member) |
-| 400 | Validation failed; body has `fieldErrors` |
+| 400 | Validation failed (body has `fieldErrors`), malformed JSON, missing or mistyped parameter |
 | 401 | No token, invalid token, expired token, or wrong login credentials |
 | 403 | Logged-in member trying an action their role doesn't allow |
 | 404 | Doesn't exist **or** the user isn't a member of its project |
 | 409 | Conflict: duplicate email, already a member, owner removing self, change to an archived project |
+| 405 | HTTP method not supported by the endpoint (`Allow` header lists the valid ones) |
+| 415 | Request body isn't `application/json` |
+| 500 | Unexpected server error only. Message is always `"Unexpected error"`; details go to the server log |
 
 ## Error body (all errors)
+Produced by `GlobalExceptionHandler` (MVC errors) and `JsonSecurityErrorHandler` (401/403 from the security filters). `fieldErrors` is only present on validation errors.
 ```json
 {
   "timestamp": "2026-12-04T12:30:00Z",
