@@ -100,7 +100,7 @@ Supabase Row Level Security is **not** used for this authorization (spec: don't 
 
 ## Authentication
 - `POST /api/auth/login` checks the BCrypt hash and returns a signed JWT (HS256, secret from `JWT_SECRET`, 60-minute expiry, subject = user id).
-- The frontend keeps the token in a React context (memory only) and sends `Authorization: Bearer <token>`.
+- The frontend keeps the token in memory only: React context for the UI, plus `api/tokenStore` for the API client, which `signIn`/`signOut` update synchronously. Every request sends `Authorization: Bearer <token>`.
 - No refresh token in V1: when the token expires or the page reloads, the user logs in again.
 - The backend is stateless: no sessions, no CSRF tokens (no cookies are used).
 
