@@ -1,5 +1,7 @@
 # Task Manager API
 
+[![CI](https://github.com/MohamadAlhasan13/task-manager-api/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/MohamadAlhasan13/task-manager-api/actions/workflows/ci.yml)
+
 Spring Boot REST API for the Task Management System training project.
 
 **Status:** Phase 1 starter. It has the project structure, security setup, error format and a health endpoint. There are no business features yet.
@@ -22,21 +24,41 @@ Java 21, Spring Boot 4.2 (Web MVC, Data JPA, Security, Validation), PostgreSQL (
 
 Migrations live in `src/main/resources/db/migration` (`V1__...sql`, `V2__...sql`).
 
+## Configuration profiles
+| File | Used when | Database |
+|---|---|---|
+| `application.yml` | Always | Shared settings only (JPA, Flyway, port, error output). No connection details. |
+| `application-local.yml` | Default (no `SPRING_PROFILES_ACTIVE`) | docker-compose Postgres on `localhost:5433`, user/password `taskmanager`. Override with `LOCAL_DB_URL`, `LOCAL_DB_USERNAME`, `LOCAL_DB_PASSWORD`. |
+| `application-prod.yml` | `SPRING_PROFILES_ACTIVE=prod` | Supabase. `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` and `FRONTEND_ORIGIN` are **required** and have no defaults, so a missing value stops startup. |
+
+The local profile reads `LOCAL_DB_*` rather than `DB_*`. A machine-wide `DB_PASSWORD` set for another project can't break local runs, and the local profile can never reach the production database by accident. `.env.example` lists every variable. Spring doesn't load that file itself: set the variables in your shell, your IntelliJ run configuration or your hosting platform.
+
 ## Running locally
-1. Get a database: either a Supabase project, or local Postgres with `docker compose up -d`.
-2. Set the environment variables listed in `.env.example`. The defaults match the local docker-compose database.
-3. Start the API:
+1. Start the database: `docker compose up -d` (Postgres 17 on port 5433).
+2. Start the API. No environment variables are needed:
    ```
    ./mvnw spring-boot:run
    ```
-4. Check it: `GET http://localhost:8080/api/health` returns `{"status":"UP",...}`. Any other `/api/**` URL returns 401 with a JSON error.
+   Use `PORT=8081` if something else already uses 8080.
+3. Check it: `GET http://localhost:8080/api/health` returns `{"status":"UP",...}`. Any other `/api/**` URL returns 401 with a JSON error.
+
+## Running against Supabase
+```
+SPRING_PROFILES_ACTIVE=prod DB_URL=jdbc:postgresql://<host>:5432/postgres?sslmode=require \
+DB_USERNAME=... DB_PASSWORD=... FRONTEND_ORIGIN=https://<frontend> ./mvnw spring-boot:run
+```
 
 ## Tests
 ```
 ./mvnw test
 ```
-- `HealthControllerTest`: web-layer test (security rules, CORS, error format). No database needed.
-- `TaskManagerApiApplicationTests`: starts the full app against a throwaway Postgres container. Requires Docker and is skipped when Docker isn't running.
+- `HealthControllerTest`: web-layer test (public and protected routes, CORS allow and deny, 401 format). No database needed.
+- `JsonSecurityErrorHandlerTest`: unit test of the filter-chain 401/403 JSON bodies.
+- `GlobalExceptionHandlerTest`: one test per error type (400, 401, 403, 404, 405, 415, 409, non-standard codes, 500 without leaked details).
+- `ConfigurationProfilesTest`: checks that the base config has no connection details, that local uses only local defaults, and that prod takes everything from required variables.
+- `TaskManagerApiApplicationTests`: starts the full app on a random port against a throwaway Postgres container. It checks that the container is used and not the dev database, that Flyway ran, and real HTTP calls to the public and protected endpoints. Requires Docker and is skipped when Docker isn't running.
+
+Mockito is loaded as a JVM agent by surefire (see `pom.xml`), so tests don't print the self-attach warning.
 
 ## Error format
 Every error uses the same JSON body:
@@ -44,6 +66,16 @@ Every error uses the same JSON body:
 { "timestamp": "...", "status": 400, "error": "Bad Request", "message": "Validation failed",
   "path": "/api/...", "fieldErrors": { "title": "must not be blank" } }
 ```
+`fieldErrors` only appears on validation errors. `GlobalExceptionHandler` extends Spring's `ResponseEntityExceptionHandler`, so each error keeps its real status code:
+
+| Status | When |
+|---|---|
+| 400 | Validation failure, malformed JSON, missing or mistyped parameter |
+| 401 / 403 | No or invalid token / authenticated but not allowed (filter chain or `@PreAuthorize`) |
+| 404 | Unknown route or `ResponseStatusException(NOT_FOUND)` |
+| 405 / 415 | Wrong HTTP method (with an `Allow` header) / unsupported `Content-Type` |
+| 409 etc. | Any `ResponseStatusException` keeps its status and reason |
+| 500 | Unexpected errors only. The client sees `"Unexpected error"` and the details go to the log |
 
 ## Security notes
 - Secrets come from environment variables only. Never commit `.env`.
@@ -51,3 +83,12 @@ Every error uses the same JSON body:
 - Passwords are hashed with BCrypt (`PasswordEncoder` bean).
 - CORS allows only `FRONTEND_ORIGIN`.
 - In Supabase, enable RLS with no policies on the app tables so the public Data API can't read them. The backend connects as the database owner and enforces authorization itself.
+
+Latest full build and test run: [docs/test-results.md](docs/test-results.md).
+
+## Continuous integration
+`.github/workflows/ci.yml` runs on every push and pull request to `develop` and `main`. It sets up JDK 21 (Temurin) with a Maven cache, then runs `./mvnw -B verify`, which compiles, runs every test including the Testcontainers one, and packages the jar. Surefire reports are uploaded as an artifact.
+
+## Git workflow
+- `main` holds released phases. Never push or merge into it directly; the team lead merges `develop` → `main` after approval.
+- `develop` is the integration branch. Every feature or fix gets its own branch from `develop` (`feature/...`, `fix/...`, `test/...`, `ci/...`), and a PR back into `develop` after review and a green CI run.
