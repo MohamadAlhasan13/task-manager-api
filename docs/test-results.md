@@ -2,6 +2,33 @@
 
 Newest first. Each Phase 2 branch adds its results here.
 
+# Phase 2: projects and members (`feature/projects`)
+
+Date: 2026-12-06 · Branch: `feature/projects` from `develop` @ `391cad4`. Same environment as below.
+
+## Backend: `./mvnw -B -ntp clean verify`
+**BUILD SUCCESS.**
+
+| Test class | Kind | Tests | Result |
+|---|---|---|---|
+| `ProjectFlowIntegrationTest` *(new)* | Integration, real HTTP + PostgreSQL container | 10 | ✅ |
+| `ProjectControllerTest` *(new)* | Web slice | 7 | ✅ |
+| `MemberControllerTest` *(new)* | Web slice | 5 | ✅ |
+| `ProjectAccessTest` *(new)* | Unit (Mockito) | 4 | ✅ |
+| `ProjectServiceTest` *(new)* | Unit (Mockito) | 5 | ✅ |
+| `MemberServiceTest` *(new)* | Unit (Mockito) | 6 | ✅ |
+| Phase 1, schema and auth tests (unchanged) | | 101 | ✅ |
+| **Total** | | **138** | **0 failures, 0 errors, 0 skipped** |
+
+**Check that the tests catch regressions:** with the call that unassigns the removed member's tasks taken out on purpose, 2 tests failed. The call was restored and both passed again.
+
+## Postman
+Collection `docs/postman/task-manager-api.postman_collection.json` (folders "Health and security", "Auth" and the new "Projects & Members", 34 requests), run in the Postman Collection Runner against `http://localhost:8081` on the local Docker database: **68 tests passed, 0 failed, 0 errors**.
+
+The new folder checks, as owner, member and outsider: create (201 + `Location`), list with role and member count, add a member by email (201), add again (409), unknown email (404), member can view and list members (owner first) but not edit (403), outsider gets 404, partial edit keeps the description, owner can't remove themselves (409), remove the member (204) who then gets 404, archive (200), archive again (409), edit after archiving (409), and the archived project is still readable.
+
+![Postman run: 68 tests passed](evidence/phase2-projects-postman-run.jpg)
+
 # Phase 2: authentication (`feature/auth`)
 
 Date: 2026-12-06 · Branch: `feature/auth` from `develop` @ `a5e281d`. Same environment as below.

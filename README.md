@@ -67,7 +67,23 @@ Locally nothing needs to be set: the `local` profile has a development-only sign
 openssl rand -base64 32
 ```
 
-Try it with Postman: import `docs/postman/task-manager-api.postman_collection.json`, set `baseUrl`, and run the collection. The Auth folder registers a fresh user, logs in, and stores the token for the protected requests.
+Try it with Postman: import `docs/postman/task-manager-api.postman_collection.json`, set `baseUrl`, and run the collection. The Auth folder registers a fresh user, logs in, and stores the token for the protected requests. The "Projects & Members" folder then adds a member and an outsider and checks every permission rule.
+
+## Projects and members
+All endpoints need `Authorization: Bearer <accessToken>`. A user only sees projects they belong to.
+
+| Endpoint | Who | Result |
+|---|---|---|
+| `POST /api/projects` `{ name, description? }` | Any user | 201 project with a `Location` header. The creator becomes the owner and first member |
+| `GET /api/projects?archived=true\|false` | Any user | 200 my projects (`myRole`, `memberCount`), newest first. No filter returns both |
+| `GET /api/projects/{id}` | Member | 200 project with `owner` and `myRole` |
+| `PATCH /api/projects/{id}` `{ name?, description? }` | Owner | 200. Only the fields sent change; `"description": ""` clears it |
+| `POST /api/projects/{id}/archive` | Owner | 200 `archived: true`. 409 if it is already archived |
+| `GET /api/projects/{id}/members` | Member | 200 members, owner first |
+| `POST /api/projects/{id}/members` `{ email }` | Owner | 201 member. 404 no user with this email, 409 already a member |
+| `DELETE /api/projects/{id}/members/{userId}` | Owner | 204. Their tasks in the project become unassigned. 409 for the owner |
+
+Checks run in this order: **404** if the project doesn't exist or you aren't a member (so other people's projects stay hidden), then **409** if the request changes an archived project, then **403** if a member tries an owner-only action. Archived projects can still be read.
 
 ## Running against Supabase
 ```
@@ -89,6 +105,9 @@ DB_USERNAME=... DB_PASSWORD=... FRONTEND_ORIGIN=https://<frontend> ./mvnw spring
 - `JwtServiceTest`, `JwtConfigTest`, `CurrentUserTest`: token contents; rejection of expired, tampered, unsigned, foreign-key, wrong-issuer tokens; startup failure on a missing or short secret.
 - `AuthControllerTest`: web layer of register, login and `/users/me` (status codes, validation, JSON shape, no password data, stale tokens ignored on login).
 - `AuthFlowIntegrationTest`: the full flow over real HTTP on PostgreSQL: register, login, `/users/me`, duplicate email, BCrypt hashes in the database, and every rejected-token case.
+- `ProjectAccessTest`, `ProjectServiceTest`, `MemberServiceTest` (Mockito): the 404 → 409 → 403 order, partial updates, archiving, adding and removing members, and unassigning tasks on removal.
+- `ProjectControllerTest`, `MemberControllerTest`: web layer of the project and member endpoints (status codes, validation, `Location` header, JSON shape).
+- `ProjectFlowIntegrationTest`: owner, member and outsider over real HTTP on PostgreSQL, including the member's tasks becoming unassigned in the database.
 - `EntityMappingTest`: saves and reloads every entity (generated ids and timestamps, enums stored as text, date-only due dates, the composite member key, email normalization). Its startup also runs Hibernate's schema validation.
 
 The integration tests use a throwaway PostgreSQL container (Testcontainers), so they need Docker and are skipped when Docker isn't running. CI always runs them.
