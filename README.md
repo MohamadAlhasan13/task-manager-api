@@ -22,7 +22,18 @@ Java 21, Spring Boot 4.2 (Web MVC, Data JPA, Security, Validation), PostgreSQL (
 | `config` | Security filter chain, CORS, beans |
 | `exception` | `ApiError` and the global exception handler |
 
-Migrations live in `src/main/resources/db/migration` (`V1__...sql`, `V2__...sql`).
+## Database schema
+Flyway migrations in `src/main/resources/db/migration` create the schema when the app starts:
+
+| Migration | Creates |
+|---|---|
+| `V1__create_users.sql` | `users` |
+| `V2__create_projects_and_members.sql` | `projects`, `project_members` |
+| `V3__create_tasks.sql` | `tasks` |
+| `V4__create_comments.sql` | `comments` |
+| `V5__enable_row_level_security.sql` | Row-level security with no policies, which blocks Supabase's public Data API |
+
+Hibernate only validates the schema (`ddl-auto: validate`) and never changes it. Applied migrations are never edited; a change goes in a new `V<n>__...sql` file. Tables, constraints and indexes are described in [docs/design/03-erd.md](docs/design/03-erd.md).
 
 ## Configuration profiles
 | File | Used when | Database |
@@ -56,7 +67,11 @@ DB_USERNAME=... DB_PASSWORD=... FRONTEND_ORIGIN=https://<frontend> ./mvnw spring
 - `JsonSecurityErrorHandlerTest`: unit test of the filter-chain 401/403 JSON bodies.
 - `GlobalExceptionHandlerTest`: one test per error type (400, 401, 403, 404, 405, 415, 409, non-standard codes, 500 without leaked details).
 - `ConfigurationProfilesTest`: checks that the base config has no connection details, that local uses only local defaults, and that prod takes everything from required variables.
-- `TaskManagerApiApplicationTests`: starts the full app on a random port against a throwaway Postgres container. It checks that the container is used and not the dev database, that Flyway ran, and real HTTP calls to the public and protected endpoints. Requires Docker and is skipped when Docker isn't running.
+- `TaskManagerApiApplicationTests`: starts the full app on a random port against a throwaway Postgres container. It checks that the container is used and not the dev database, that Flyway ran, and real HTTP calls to the public and protected endpoints.
+- `SchemaMigrationTest`: runs plain SQL against the migrated schema to check that the database itself enforces every rule: unique and normalized emails, not-blank and length limits, status/priority values and defaults, foreign keys, cascades (task → comments, project → members/tasks), blocked user deletes, indexes and row-level security.
+- `EntityMappingTest`: saves and reloads every entity (generated ids and timestamps, enums stored as text, date-only due dates, the composite member key, email normalization). Its startup also runs Hibernate's schema validation.
+
+The last three use a throwaway PostgreSQL container (Testcontainers), so they need Docker and are skipped when Docker isn't running. CI always runs them.
 
 Mockito is loaded as a JVM agent by surefire (see `pom.xml`), so tests don't print the self-attach warning.
 

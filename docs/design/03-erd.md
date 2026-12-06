@@ -68,12 +68,16 @@ erDiagram
 | Column | Type | Constraints |
 |---|---|---|
 | id | `uuid` | PK, default `gen_random_uuid()` |
-| name | `varchar(100)` | NOT NULL, `CHECK (length(btrim(name)) > 0)` |
-| email | `varchar(254)` | NOT NULL, UNIQUE, `CHECK (email = lower(email))` |
+| name | `varchar(100)` | NOT NULL, not blank |
+| email | `varchar(254)` | NOT NULL, UNIQUE, `CHECK (email = lower(email) AND email !~ '^\s\|\s$')`, not blank |
 | password_hash | `varchar(100)` | NOT NULL |
 | created_at | `timestamptz` | NOT NULL, default `now()` |
 
-The service lowercases and trims emails before saving and searching. The CHECK makes the database reject anything that slipped through, so the UNIQUE constraint really means "unique ignoring case".
+The service lowercases and trims emails before saving and searching (`User.normalizeEmail`). The CHECK makes the database reject anything that slipped through, so the UNIQUE constraint really means "unique ignoring case".
+
+**"Not blank"** in these tables is `CHECK (column ~ '\S')`: the value must contain at least one non-whitespace character. A `length(btrim(column)) > 0` check would not be enough, because `btrim()` only removes spaces, so a value of only tabs or newlines would pass (a test caught this).
+
+Every constraint has an explicit name (`pk_`, `uq_`, `fk_`, `ck_` prefixes), so database errors say exactly which rule was broken.
 
 ### projects
 | Column | Type | Constraints |
@@ -146,13 +150,21 @@ PostgreSQL doesn't index foreign keys automatically, so they're added explicitly
 | Archive flag instead of deleting projects | Spec: archived projects remain readable |
 | `updated_at` set by JPA (`@PreUpdate`) | Keeps logic in one place (the app) rather than DB triggers |
 
-## Migrations plan (Phase 2)
+| Row-level security on, with no policies | Spec section 11: Supabase's public Data API roles (`anon`, `authenticated`) can read and write nothing. The backend connects as the table owner, which RLS doesn't apply to. Authorization is still done in the backend |
+
+## Migrations (Phase 2)
+In `src/main/resources/db/migration`. They run in every environment (local Docker, test containers, Supabase).
+
 | File | Contents |
 |---|---|
-| `V1__create_users.sql` | `users` table, email unique + lowercase check |
+| `V1__create_users.sql` | `users` table, unique email, normalized-email and not-blank checks |
 | `V2__create_projects_and_members.sql` | `projects`, `project_members`, indexes |
-| `V3__create_tasks.sql` | `tasks`, CHECK constraints, indexes |
+| `V3__create_tasks.sql` | `tasks`, status/priority checks and defaults, indexes |
 | `V4__create_comments.sql` | `comments`, indexes |
-| `V5__lock_down_public_access.sql` | Supabase only: enable RLS with no policies on all tables, so the public Data API can't read them (the backend connects as the table owner and is unaffected) |
+| `V5__enable_row_level_security.sql` | Enables RLS with no policies on all 5 tables. Plain PostgreSQL supports the same statements, so it runs locally too |
+
+The optional `pg_trgm` title-search index isn't created yet; it would go in a new migration if search gets slow.
+
+JPA entities in the `entity` package map these tables one to one (`User`, `Project`, `ProjectMember` with `ProjectMemberId`, `Task`, `Comment`, plus the `TaskStatus` and `TaskPriority` enums). Hibernate runs with `ddl-auto: validate`, so the app doesn't start if an entity and its table disagree.
 
 Applied migrations are never edited; changes go in a new `V<n>__...sql` file.
