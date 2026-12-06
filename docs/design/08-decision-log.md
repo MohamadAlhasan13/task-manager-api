@@ -25,6 +25,11 @@ Short log of decisions and corrections made during AI-assisted development (spec
 | D-19 | 2026-12-06 | Passwords are limited to 72 **bytes** (UTF-8), not only 72 characters | BCrypt uses only the first 72 bytes, and Spring's encoder rejects longer input with an exception that would become a 500 |
 | D-20 | 2026-12-06 | The Bearer header is ignored on `/api/auth/**` | A stale or expired token still held by the browser must not turn a valid login or registration into a 401 |
 | D-21 | 2026-12-06 | The `local` profile has a committed, clearly labelled development-only JWT key (`LOCAL_JWT_SECRET` overrides it); `prod` requires `JWT_SECRET` with no default | Same pattern as the database settings (D-13): local runs need no setup, and production can't fall back to a known key |
+| D-22 | 2026-12-06 | Project checks run in one place (`ProjectAccess`) and in a fixed order: 404 not a member → 409 archived → 403 not the owner | Applies D-09 the same way on every endpoint. An outsider always gets 404, even for an archived project, so nothing about it leaks |
+| D-23 | 2026-12-06 | `PATCH /api/projects/{id}` changes only the fields sent; an empty or blank `description` clears it, a blank `name` is a 400 | Lets the frontend send one field at a time. The description is optional, so clearing it must be possible; the name is required |
+| D-24 | 2026-12-06 | The project list is one query that returns each project with my role and its member count (constructor query with a count subquery) | No N+1 queries for `memberCount`, and no entities loaded just to build a summary |
+| D-25 | 2026-12-06 | Members are listed owner first, then by name (ignoring case), then email | A stable, predictable order for the members page |
+| D-26 | 2026-12-06 | Removing a member unassigns their tasks in that project with one bulk `UPDATE` (which also sets `updated_at`) in the same transaction | Spec section 8 / D-11. One statement instead of loading every task |
 
 ## Open assumptions (need team lead confirmation)
 See the "Open questions" section of the [requirements summary](01-requirements-summary.md#open-questions-for-the-team-lead): un-archiving, ownership transfer, editing/deleting comments, JWT lifetime.
