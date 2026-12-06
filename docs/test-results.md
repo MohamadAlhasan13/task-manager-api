@@ -1,4 +1,37 @@
-# Build and test results: Phase 1 review fixes
+# Build and test results
+
+Newest first. Each Phase 2 branch adds its results here.
+
+# Phase 2: database schema (`feature/db-schema`)
+
+Date: 2026-12-06 · Branch: `feature/db-schema` from `develop` @ `f4b95a8`. Same environment as below (Windows 11, JDK 25 compiling for release 21, Docker 29.8.2, `postgres:17-alpine`).
+
+## Backend: `./mvnw -B -ntp clean verify`
+**BUILD SUCCESS** in 35 s.
+
+| Test class | Kind | Tests | Result |
+|---|---|---|---|
+| `SchemaMigrationTest` *(new)* | Integration, plain SQL on PostgreSQL container | 19 | ✅ |
+| `EntityMappingTest` *(new)* | `@DataJpaTest` on PostgreSQL container | 8 | ✅ |
+| `ConfigurationProfilesTest` | Config (YAML) | 3 | ✅ |
+| `HealthControllerTest` | Web slice | 9 | ✅ |
+| `GlobalExceptionHandlerTest` | Web slice | 14 | ✅ |
+| `JsonSecurityErrorHandlerTest` | Unit | 2 | ✅ |
+| `TaskManagerApiApplicationTests` | Integration, real HTTP + PostgreSQL container | 4 | ✅ |
+| `UtcTimeZoneTest` | Unit | 1 | ✅ |
+| **Total** | | **60** | **0 failures, 0 errors, 0 skipped** |
+
+The first run had 1 failure: `namesTitlesAndBodiesMustNotBeBlank` showed that `CHECK (length(btrim(body)) > 0)` accepts a comment made of tabs, because `btrim()` only removes spaces. The checks were changed to `body ~ '\S'` before any migration reached a shared database (decision D-16).
+
+## Manual check: local Docker database
+| Check | Result |
+|---|---|
+| `docker compose up -d`, then `PORT=8081 java -jar target/task-manager-api-0.0.1-SNAPSHOT.jar` | Flyway: "Successfully applied 5 migrations to schema "public", now at version v5". Hibernate validation passed; app started in 7 s |
+| `flyway_schema_history` | V1-V5, all `success = t` |
+| Tables (`\dt`) | `users`, `projects`, `project_members`, `tasks`, `comments`, `flyway_schema_history` |
+| `GET /api/health` | 200 `{"status":"UP"}` |
+
+# Phase 1 review fixes
 
 Date: 2026-12-05 · Branch: `develop` @ `c09d76a` · Frontend repo: `task-manager-web` `develop` @ `42eeabf`
 
