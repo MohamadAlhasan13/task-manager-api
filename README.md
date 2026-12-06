@@ -18,7 +18,7 @@ Java 21, Spring Boot 4.2 (Web MVC, Data JPA, Security, Validation), PostgreSQL (
 | `entity` | JPA entities (schema owned by Flyway) |
 | `dto` | Request/response records with validation |
 | `mapper` | Entity ↔ DTO mapping |
-| `security` | JWT (Phase 2), 401/403 JSON responses |
+| `security` | JWT issuing and validation, current user, 401/403 JSON responses |
 | `config` | Security filter chain, CORS, beans |
 | `exception` | `ApiError` and the global exception handler |
 
@@ -53,6 +53,22 @@ The local profile reads `LOCAL_DB_*` rather than `DB_*`. A machine-wide `DB_PASS
    Use `PORT=8081` if something else already uses 8080.
 3. Check it: `GET http://localhost:8080/api/health` returns `{"status":"UP",...}`. Any other `/api/**` URL returns 401 with a JSON error.
 
+## Authentication
+| Endpoint | Body | Result |
+|---|---|---|
+| `POST /api/auth/register` | `{ name, email, password }` | 201 user (no password data). 409 if the email is taken (ignoring case) |
+| `POST /api/auth/login` | `{ email, password }` | 200 `{ accessToken, tokenType: "Bearer", expiresIn, user }`. 401 "Invalid email or password" |
+| `GET /api/users/me` | – | 200 current user. Needs `Authorization: Bearer <accessToken>` |
+
+Passwords are hashed with BCrypt and must be 8–72 characters and at most 72 bytes. Tokens are HS256 JWTs signed with `JWT_SECRET` and valid for `JWT_EXPIRATION_MINUTES` (default 60). There are no refresh tokens: after expiry the user logs in again. Logout is done by the frontend dropping the token.
+
+Locally nothing needs to be set: the `local` profile has a development-only signing key (`LOCAL_JWT_SECRET` overrides it). In `prod`, `JWT_SECRET` is required, and the app won't start if it's missing, not base64, or shorter than 32 bytes:
+```
+openssl rand -base64 32
+```
+
+Try it with Postman: import `docs/postman/task-manager-api.postman_collection.json`, set `baseUrl`, and run the collection. The Auth folder registers a fresh user, logs in, and stores the token for the protected requests.
+
 ## Running against Supabase
 ```
 SPRING_PROFILES_ACTIVE=prod DB_URL=jdbc:postgresql://<host>:5432/postgres?sslmode=require \
@@ -69,9 +85,13 @@ DB_USERNAME=... DB_PASSWORD=... FRONTEND_ORIGIN=https://<frontend> ./mvnw spring
 - `ConfigurationProfilesTest`: checks that the base config has no connection details, that local uses only local defaults, and that prod takes everything from required variables.
 - `TaskManagerApiApplicationTests`: starts the full app on a random port against a throwaway Postgres container. It checks that the container is used and not the dev database, that Flyway ran, and real HTTP calls to the public and protected endpoints.
 - `SchemaMigrationTest`: runs plain SQL against the migrated schema to check that the database itself enforces every rule: unique and normalized emails, not-blank and length limits, status/priority values and defaults, foreign keys, cascades (task → comments, project → members/tasks), blocked user deletes, indexes and row-level security.
+- `AuthServiceTest` (Mockito): registration and login rules, including the same 401 for an unknown email and a wrong password, the dummy BCrypt check and the 72-byte limit.
+- `JwtServiceTest`, `JwtConfigTest`, `CurrentUserTest`: token contents; rejection of expired, tampered, unsigned, foreign-key, wrong-issuer tokens; startup failure on a missing or short secret.
+- `AuthControllerTest`: web layer of register, login and `/users/me` (status codes, validation, JSON shape, no password data, stale tokens ignored on login).
+- `AuthFlowIntegrationTest`: the full flow over real HTTP on PostgreSQL: register, login, `/users/me`, duplicate email, BCrypt hashes in the database, and every rejected-token case.
 - `EntityMappingTest`: saves and reloads every entity (generated ids and timestamps, enums stored as text, date-only due dates, the composite member key, email normalization). Its startup also runs Hibernate's schema validation.
 
-The last three use a throwaway PostgreSQL container (Testcontainers), so they need Docker and are skipped when Docker isn't running. CI always runs them.
+The integration tests use a throwaway PostgreSQL container (Testcontainers), so they need Docker and are skipped when Docker isn't running. CI always runs them.
 
 Mockito is loaded as a JVM agent by surefire (see `pom.xml`), so tests don't print the self-attach warning.
 
@@ -94,7 +114,7 @@ Every error uses the same JSON body:
 
 ## Security notes
 - Secrets come from environment variables only. Never commit `.env`.
-- Stateless: no sessions and no CSRF tokens. JWTs are sent in the `Authorization` header (Phase 2).
+- Stateless: no sessions and no CSRF tokens. JWTs are sent in the `Authorization` header.
 - Passwords are hashed with BCrypt (`PasswordEncoder` bean).
 - CORS allows only `FRONTEND_ORIGIN`.
 - In Supabase, enable RLS with no policies on the app tables so the public Data API can't read them. The backend connects as the database owner and enforces authorization itself.

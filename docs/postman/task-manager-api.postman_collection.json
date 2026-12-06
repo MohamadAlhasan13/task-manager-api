@@ -1,28 +1,389 @@
 {
   "info": {
     "name": "Task Manager API",
-    "description": "Phase 1 starter requests. Set baseUrl in the collection variables (default http://localhost:8080).",
+    "description": "Run the folders in order (Collection Runner). Set baseUrl in the collection variables (default http://localhost:8080; use 8081 if you run the API with PORT=8081). \"Auth\" registers a fresh user on every run, logs in and stores the JWT in {{token}}, which protected requests send as Authorization: Bearer {{token}}.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
-    { "key": "baseUrl", "value": "http://localhost:8080" }
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "email",
+      "value": "",
+      "description": "Set by \"Register a new user\""
+    },
+    {
+      "key": "password",
+      "value": "correct-horse-1",
+      "description": "Test password for the generated user"
+    },
+    {
+      "key": "userId",
+      "value": "",
+      "description": "Set by \"Register a new user\""
+    },
+    {
+      "key": "token",
+      "value": "",
+      "description": "Set by \"Login\""
+    }
   ],
   "item": [
     {
-      "name": "Health check (public)",
-      "request": { "method": "GET", "url": "{{baseUrl}}/api/health" },
-      "event": [{ "listen": "test", "script": { "exec": [
-        "pm.test('status 200', () => pm.response.to.have.status(200));",
-        "pm.test('API is UP', () => pm.expect(pm.response.json().status).to.eql('UP'));"
-      ] } }]
+      "name": "Health and security",
+      "item": [
+        {
+          "name": "Health check (public)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/health"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('API is UP', () => pm.expect(pm.response.json().status).to.eql('UP'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Protected endpoint without token (expect 401)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/projects"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('status 401', () => pm.response.to.have.status(401));",
+                  "pm.test('ApiError body', () => pm.expect(pm.response.json().path).to.eql('/api/projects'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
     },
     {
-      "name": "Protected endpoint without token (expect 401)",
-      "request": { "method": "GET", "url": "{{baseUrl}}/api/projects" },
-      "event": [{ "listen": "test", "script": { "exec": [
-        "pm.test('status 401', () => pm.response.to.have.status(401));",
-        "pm.test('ApiError body', () => pm.expect(pm.response.json().path).to.eql('/api/projects'));"
-      ] } }]
+      "name": "Auth",
+      "item": [
+        {
+          "name": "Register a new user (201)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Alice Example\",\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Name 1-100 characters; valid email (trimmed and lowercased); password 8-72 characters and at most 72 bytes."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// A fresh email on every run, so the request can be repeated.",
+                  "pm.collectionVariables.set('email', `alice-${Date.now()}@example.com`);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 201', () => pm.response.to.have.status(201));",
+                  "const user = pm.response.json();",
+                  "pm.test('returns the user', () => pm.expect(user.email).to.eql(pm.collectionVariables.get('email')));",
+                  "pm.test('has id and createdAt', () => { pm.expect(user.id).to.be.a('string'); pm.expect(user.createdAt).to.be.a('string'); });",
+                  "pm.test('no password data in the response', () => pm.expect(pm.response.text()).to.not.match(/password/i));",
+                  "pm.collectionVariables.set('userId', user.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Register the same email again (409)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Someone Else\",\n  \"email\": \"{{email}}\",\n  \"password\": \"another-password\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Same email in upper case: emails are unique ignoring case.",
+                  "pm.variables.set('email', pm.collectionVariables.get('email').toUpperCase());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 409', () => pm.response.to.have.status(409));",
+                  "pm.test('message', () => pm.expect(pm.response.json().message).to.eql('Email is already registered'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Register with invalid fields (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"\",\n  \"email\": \"not-an-email\",\n  \"password\": \"short\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 400', () => pm.response.to.have.status(400));",
+                  "const errors = pm.response.json().fieldErrors;",
+                  "pm.test('field errors for name, email and password', () => pm.expect(errors).to.have.all.keys('name', 'email', 'password'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login with a wrong password (401)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"wrong-password\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 401', () => pm.response.to.have.status(401));",
+                  "pm.test('generic message', () => pm.expect(pm.response.json().message).to.eql('Invalid email or password'));",
+                  "pm.test('no token', () => pm.expect(pm.response.json().accessToken).to.be.undefined);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login with an unknown email (401, same message)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"nobody-{{$timestamp}}@example.com\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 401', () => pm.response.to.have.status(401));",
+                  "pm.test('same message as a wrong password', () => pm.expect(pm.response.json().message).to.eql('Invalid email or password'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login (200, saves the token)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Returns { accessToken, tokenType, expiresIn, user }. The test script stores accessToken in the {{token}} collection variable."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('bearer token', () => { pm.expect(body.tokenType).to.eql('Bearer'); pm.expect(body.accessToken).to.be.a('string'); });",
+                  "pm.test('expiresIn in seconds', () => pm.expect(body.expiresIn).to.be.above(0));",
+                  "pm.test('returns the user', () => pm.expect(body.user.id).to.eql(pm.collectionVariables.get('userId')));",
+                  "// Used by every protected request in this collection.",
+                  "pm.collectionVariables.set('token', body.accessToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get my profile (200)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/users/me"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('it is me', () => pm.expect(pm.response.json().id).to.eql(pm.collectionVariables.get('userId')));",
+                  "pm.test('no password data in the response', () => pm.expect(pm.response.text()).to.not.match(/password/i));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get my profile without a token (401)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/users/me"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 401', () => pm.response.to.have.status(401));",
+                  "pm.test('Bearer challenge', () => pm.response.to.have.header('WWW-Authenticate', 'Bearer'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get my profile with an invalid token (401)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer not-a-valid-token"
+              }
+            ],
+            "url": "{{baseUrl}}/api/users/me"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 401', () => pm.response.to.have.status(401));",
+                  "pm.test('JSON error', () => pm.expect(pm.response.json().message).to.eql('Authentication required'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
     }
   ]
 }
