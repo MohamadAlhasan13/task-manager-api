@@ -30,6 +30,11 @@ Short log of decisions and corrections made during AI-assisted development (spec
 | D-24 | 2026-12-06 | The project list is one query that returns each project with my role and its member count (constructor query with a count subquery) | No N+1 queries for `memberCount`, and no entities loaded just to build a summary |
 | D-25 | 2026-12-06 | Members are listed owner first, then by name (ignoring case), then email | A stable, predictable order for the members page |
 | D-26 | 2026-12-06 | Removing a member unassigns their tasks in that project with one bulk `UPDATE` (which also sets `updated_at`) in the same transaction | Spec section 8 / D-11. One statement instead of loading every task |
+| D-27 | 2026-12-06 | `PATCH /api/tasks/{id}` uses a request class with setters that record which fields were sent: a field left out stays as it is, `null` clears an optional field (description, assignee, due date), and `null` for `title` or `priority` is a 400 | A record can't tell "left out" from `null`. The frontend needs both: send one field, or remove an assignee or due date |
+| D-28 | 2026-12-06 | The task list returns our own `{ content, page, size, totalElements, totalPages }`, not Spring's `Page` | Spring warns that `Page`'s JSON form is not a stable API; the frontend needs a fixed shape |
+| D-29 | 2026-12-06 | Task list sorting accepts only `createdAt` and `dueDate`, puts tasks without a due date last in both directions, and breaks ties by id; page size is 1–100 | Spec FR-09. Sorting by any column would let clients sort by unindexed or internal fields. The id tie-break keeps pages from overlapping or skipping tasks |
+| D-30 | 2026-12-06 | `%` and `_` in the search text are matched literally | Otherwise searching for "100%" or "a_b" would match unrelated titles |
+| D-31 | 2026-12-06 | A member who isn't the assignee gets 403 when changing a task's status; an outsider gets 404 "Task not found" | Spec FR-07 and D-09: members can see the task, so 403 is honest; outsiders must not learn the task exists |
 
 ## Open assumptions (need team lead confirmation)
 See the "Open questions" section of the [requirements summary](01-requirements-summary.md#open-questions-for-the-team-lead): un-archiving, ownership transfer, editing/deleting comments, JWT lifetime.
