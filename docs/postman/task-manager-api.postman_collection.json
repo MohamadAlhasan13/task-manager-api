@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Task Manager API",
-    "description": "Run the folders in order (Collection Runner). Set baseUrl in the collection variables (default http://localhost:8080; use 8081 if you run the API with PORT=8081). \"Auth\" registers a fresh user on every run, logs in and stores the JWT in {{token}}, which protected requests send as Authorization: Bearer {{token}}. \"Projects & Members\" adds a member and an outsider and walks through the permission rules. \"Tasks\" creates tasks in a new project and checks the task rules, search, filters, sorting and paging.",
+    "description": "Run the folders in order (Collection Runner). Set baseUrl in the collection variables (default http://localhost:8080; use 8081 if you run the API with PORT=8081). \"Auth\" registers a fresh user on every run, logs in and stores the JWT in {{token}}, which protected requests send as Authorization: Bearer {{token}}. \"Projects & Members\" adds a member and an outsider and walks through the permission rules. \"Tasks\" creates tasks in a new project and checks the task rules, search, filters, sorting and paging. \"Comments & Dashboard\" adds comments and checks the dashboard.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -1729,6 +1729,412 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('status 404', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Comments & Dashboard",
+      "description": "Run after \"Tasks\" (uses its project, the remaining unassigned task, and the member and outsider tokens). Archives that project at the end.",
+      "item": [
+        {
+          "name": "Member: comment on a task (201)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{memberToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/tasks/{{otherTaskId}}/comments",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"body\": \"  I can take this one  \"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 201', () => pm.response.to.have.status(201));",
+                  "const c = pm.response.json();",
+                  "pm.test('trimmed, with author and time', () => { pm.expect(c.body).to.eql('I can take this one'); pm.expect(c.author.id).to.eql(pm.collectionVariables.get('memberId')); pm.expect(c.createdAt).to.be.a('string'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Owner: reply (201)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/tasks/{{otherTaskId}}/comments",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"body\": \"Thanks, go ahead\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 201', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Member: list comments, oldest first (200)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{memberToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/tasks/{{otherTaskId}}/comments"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('two comments in order', () => pm.expect(pm.response.json().map(c => c.body)).to.eql(['I can take this one', 'Thanks, go ahead']));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Member: blank comment (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{memberToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/tasks/{{otherTaskId}}/comments",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"body\": \"   \"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 400', () => pm.response.to.have.status(400));",
+                  "pm.test('field error', () => pm.expect(pm.response.json().fieldErrors).to.have.property('body'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Outsider: list comments (404)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{outsiderToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/tasks/{{otherTaskId}}/comments"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 404', () => pm.response.to.have.status(404));",
+                  "pm.test('message', () => pm.expect(pm.response.json().message).to.eql('Task not found'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Owner: create an overdue task for the member (201)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/projects/{{taskProjectId}}/tasks",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Update screenshots\",\n  \"dueDate\": \"{{yesterday}}\",\n  \"assigneeId\": \"{{memberId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const d = new Date(Date.now() - 86400000);",
+                  "pm.collectionVariables.set('yesterday', d.toISOString().slice(0, 10));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 201', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Member: dashboard (200)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{memberToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/projects/{{taskProjectId}}/dashboard"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json();",
+                  "pm.test('counts for every status', () => pm.expect(d.statusCounts).to.eql({ TODO: 2, IN_PROGRESS: 0, DONE: 0 }));",
+                  "pm.test('one overdue task', () => { pm.expect(d.overdueCount).to.eql(1); pm.expect(d.overdueTasks[0].title).to.eql('Update screenshots'); pm.expect(d.overdueTasks[0].overdue).to.eql(true); });",
+                  "pm.test('my open tasks', () => { pm.expect(d.myTaskCount).to.eql(1); pm.expect(d.myTasks.map(t => t.title)).to.eql(['Update screenshots']); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Owner: dashboard (200, nothing assigned to me)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/projects/{{taskProjectId}}/dashboard"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('no tasks of mine', () => { pm.expect(pm.response.json().myTaskCount).to.eql(0); pm.expect(pm.response.json().myTasks).to.eql([]); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Outsider: dashboard (404)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{outsiderToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/projects/{{taskProjectId}}/dashboard"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 404', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Owner: archive the project (200)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/projects/{{taskProjectId}}/archive"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Member: comment on an archived project (409)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{memberToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/tasks/{{otherTaskId}}/comments",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"body\": \"Too late\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 409', () => pm.response.to.have.status(409));",
+                  "pm.test('message', () => pm.expect(pm.response.json().message).to.eql(\"Project is archived and can't be changed\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Member: comments are still readable (200)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{memberToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/tasks/{{otherTaskId}}/comments"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('still two comments', () => pm.expect(pm.response.json()).to.have.length(2));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Member: dashboard of the archived project (200)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{memberToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/projects/{{taskProjectId}}/dashboard"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('still counts', () => pm.expect(pm.response.json().statusCounts.TODO).to.eql(2));"
                 ]
               }
             }
