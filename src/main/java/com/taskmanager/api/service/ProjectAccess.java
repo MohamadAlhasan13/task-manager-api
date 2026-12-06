@@ -50,6 +50,18 @@ public class ProjectAccess {
 		return new Access(project, role);
 	}
 
+	/**
+	 * For a project that is already loaded, for example through a task. A non-member gets 404 with
+	 * {@code notFoundMessage} (such as "Task not found"), so a task's existence isn't revealed either.
+	 */
+	public Access requireMember(Project project, UUID userId, String notFoundMessage) {
+		if (!members.existsById(new ProjectMemberId(project.getId(), userId))) {
+			throw new NotFoundException(notFoundMessage);
+		}
+		ProjectRole role = project.getOwner().getId().equals(userId) ? ProjectRole.OWNER : ProjectRole.MEMBER;
+		return new Access(project, role);
+	}
+
 	/** For changes any member may make (task status, comments): member, and not archived. */
 	public Access requireMemberToChange(UUID projectId, UUID userId) {
 		return requireMemberToChange(projectId, userId, PROJECT_ARCHIVED);
@@ -82,6 +94,22 @@ public class ProjectAccess {
 
 		public boolean isOwner() {
 			return role == ProjectRole.OWNER;
+		}
+
+		/** 409 if the project is archived; otherwise this access. */
+		public Access requireNotArchived() {
+			if (project.isArchived()) {
+				throw new ConflictException(PROJECT_ARCHIVED);
+			}
+			return this;
+		}
+
+		/** 403 unless the user is the owner; otherwise this access. */
+		public Access requireOwner() {
+			if (!isOwner()) {
+				throw new ForbiddenException(OWNER_ONLY);
+			}
+			return this;
 		}
 
 	}
