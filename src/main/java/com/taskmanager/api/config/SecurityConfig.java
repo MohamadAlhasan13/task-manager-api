@@ -1,16 +1,19 @@
 package com.taskmanager.api.config;
 
 import com.taskmanager.api.security.JsonSecurityErrorHandler;
+import com.taskmanager.api.security.JwtConfig;
 import java.util.List;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.oauth2.server.resource.web.BearerTokenResolver;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
@@ -18,21 +21,28 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 /**
  * Stateless security for a JWT-based REST API.
- * The JWT filter and auth endpoints are added in Phase 2; until then every
- * endpoint except health (and the future auth endpoints) returns 401.
+ * Public: health, register and login. Everything else needs {@code Authorization: Bearer <JWT>};
+ * Spring's resource-server filter validates the token ({@link JwtConfig}). A missing, invalid or
+ * expired token gets the JSON 401 from {@link JsonSecurityErrorHandler}.
  */
 @Configuration
+@Import(JwtConfig.class)
 public class SecurityConfig {
 
 	@Bean
-	SecurityFilterChain securityFilterChain(HttpSecurity http, JsonSecurityErrorHandler errorHandler)
-			throws Exception {
+	SecurityFilterChain securityFilterChain(HttpSecurity http, JsonSecurityErrorHandler errorHandler,
+			BearerTokenResolver bearerTokenResolver) throws Exception {
 		http
 				.csrf(csrf -> csrf.disable()) // no cookies/sessions: tokens are sent in the Authorization header
 				.cors(Customizer.withDefaults())
 				.sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
 				.formLogin(f -> f.disable())
 				.httpBasic(b -> b.disable())
+				.oauth2ResourceServer(o -> o
+						.jwt(Customizer.withDefaults())
+						.bearerTokenResolver(bearerTokenResolver)
+						.authenticationEntryPoint(errorHandler)
+						.accessDeniedHandler(errorHandler))
 				.exceptionHandling(e -> e
 						.authenticationEntryPoint(errorHandler)
 						.accessDeniedHandler(errorHandler))

@@ -12,3 +12,7 @@ spring:
 app:
   cors:
     allowed-origins: ${FRONTEND_ORIGIN:http://localhost:5173}
+  jwt:
+    # DEVELOPMENT ONLY. Signs tokens for the local API; anyone with the repo can read it, so it
+    # must never be used anywhere else. Production uses the required JWT_SECRET (application-prod.yml).
+    secret: ${LOCAL_JWT_SECRET:IDgMFndqLxnDYw6EMP84FNh3Qy9M4j2/68s/8Vik6QI=}

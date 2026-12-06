@@ -13,6 +13,8 @@ spring:
 app:
   cors:
     allowed-origins: ${FRONTEND_ORIGIN}      # e.g. https://tasks.example.com
+  jwt:
+    secret: ${JWT_SECRET}                    # base64, at least 32 random bytes
 
 server:
   # Behind an HTTPS proxy / load balancer: trust X-Forwarded-* headers
