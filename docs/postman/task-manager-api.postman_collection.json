@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Task Manager API",
-    "description": "Run the folders in order (Collection Runner). Set baseUrl in the collection variables (default http://localhost:8080; use 8081 if you run the API with PORT=8081). \"Auth\" registers a fresh user on every run, logs in and stores the JWT in {{token}}, which protected requests send as Authorization: Bearer {{token}}. \"Projects & Members\" adds a member and an outsider and walks through the permission rules.",
+    "description": "Run the folders in order (Collection Runner). Set baseUrl in the collection variables (default http://localhost:8080; use 8081 if you run the API with PORT=8081). \"Auth\" registers a fresh user on every run, logs in and stores the JWT in {{token}}, which protected requests send as Authorization: Bearer {{token}}. \"Projects & Members\" adds a member and an outsider and walks through the permission rules. \"Tasks\" creates tasks in a new project and checks the task rules, search, filters, sorting and paging.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -56,6 +56,25 @@
       "key": "projectId",
       "value": "",
       "description": "Set by \"Owner: create a project\""
+    },
+    {
+      "key": "taskProjectId",
+      "value": "",
+      "description": "Set by \"Owner: create a project for tasks\""
+    },
+    {
+      "key": "taskId",
+      "value": "",
+      "description": "Set by \"Owner: create a task for the member\""
+    },
+    {
+      "key": "otherTaskId",
+      "value": ""
+    },
+    {
+      "key": "yesterday",
+      "value": "",
+      "description": "Set before the overdue task is created"
     }
   ],
   "item": [
@@ -1134,6 +1153,582 @@
                 "exec": [
                   "pm.test('status 200', () => pm.response.to.have.status(200));",
                   "pm.test('still archived, name unchanged', () => { pm.expect(pm.response.json().archived).to.eql(true); pm.expect(pm.response.json().name).to.eql('Website v2'); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Tasks",
+      "description": "Run after \"Projects & Members\" (uses the member and outsider tokens). Uses its own project, because the previous folder archives its project.",
+      "item": [
+        {
+          "name": "Owner: create a project for tasks (201)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/projects",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Mobile app\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('taskProjectId', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Owner: add the member (201)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/projects/{{taskProjectId}}/members",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{memberEmail}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 201', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Owner: create a task for the member, due yesterday (201)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/projects/{{taskProjectId}}/tasks",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Fix login page\",\n  \"priority\": \"HIGH\",\n  \"dueDate\": \"{{yesterday}}\",\n  \"assigneeId\": \"{{memberId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const d = new Date(Date.now() - 86400000);",
+                  "pm.collectionVariables.set('yesterday', d.toISOString().slice(0, 10));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 201', () => pm.response.to.have.status(201));",
+                  "const t = pm.response.json();",
+                  "pm.test('TODO, assigned to the member, overdue', () => { pm.expect(t.status).to.eql('TODO'); pm.expect(t.assignee.id).to.eql(pm.collectionVariables.get('memberId')); pm.expect(t.overdue).to.eql(true); });",
+                  "pm.test('Location header', () => pm.response.to.have.header('Location', `/api/tasks/${t.id}`));",
+                  "pm.collectionVariables.set('taskId', t.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Owner: create an unassigned task (201, defaults)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/projects/{{taskProjectId}}/tasks",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Write release notes\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 201', () => pm.response.to.have.status(201));",
+                  "const t = pm.response.json();",
+                  "pm.test('TODO, MEDIUM, no assignee', () => { pm.expect(t.status).to.eql('TODO'); pm.expect(t.priority).to.eql('MEDIUM'); pm.expect(t.assignee).to.eql(null); });",
+                  "pm.collectionVariables.set('otherTaskId', t.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Owner: assign to a non-member (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/projects/{{taskProjectId}}/tasks",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"x\",\n  \"assigneeId\": \"{{$guid}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 400', () => pm.response.to.have.status(400));",
+                  "pm.test('message', () => pm.expect(pm.response.json().message).to.eql(\"Assignee must be a member of this project\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Member: change the status of their task (200)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{memberToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/tasks/{{taskId}}/status",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"IN_PROGRESS\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('IN_PROGRESS', () => pm.expect(pm.response.json().status).to.eql('IN_PROGRESS'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Member: edit the title of their task (403)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{memberToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/tasks/{{taskId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Renamed\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 403', () => pm.response.to.have.status(403));",
+                  "pm.test('message', () => pm.expect(pm.response.json().message).to.eql(\"Only the project owner can do this\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Member: change the status of a task that isn't theirs (403)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{memberToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/tasks/{{otherTaskId}}/status",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"DONE\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 403', () => pm.response.to.have.status(403));",
+                  "pm.test('message', () => pm.expect(pm.response.json().message).to.eql(\"Only the project owner or the assignee can change the status\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Outsider: view the task (404)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{outsiderToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/tasks/{{taskId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 404', () => pm.response.to.have.status(404));",
+                  "pm.test('message', () => pm.expect(pm.response.json().message).to.eql(\"Task not found\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Member: search and filter (200)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{memberToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/projects/{{taskProjectId}}/tasks?q=LOGIN&priority=HIGH&status=IN_PROGRESS"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "const p = pm.response.json();",
+                  "pm.test('only the login task', () => { pm.expect(p.totalElements).to.eql(1); pm.expect(p.content[0].title).to.eql('Fix login page'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Owner: list unassigned tasks (200)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/projects/{{taskProjectId}}/tasks?assigneeId=none"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('only the unassigned task', () => pm.expect(pm.response.json().content.map(t => t.title)).to.eql(['Write release notes']));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Owner: sort by due date, one per page (200)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/projects/{{taskProjectId}}/tasks?sort=dueDate,asc&size=1"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "const p = pm.response.json();",
+                  "pm.test('paging totals', () => { pm.expect(p.size).to.eql(1); pm.expect(p.totalElements).to.eql(2); pm.expect(p.totalPages).to.eql(2); });",
+                  "pm.test('task with a due date first', () => pm.expect(p.content[0].title).to.eql('Fix login page'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Owner: unknown sort field (400)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/projects/{{taskProjectId}}/tasks?sort=title"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Owner: clear assignee and due date with null (200)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/tasks/{{taskId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"assigneeId\": null,\n  \"dueDate\": null\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "const t = pm.response.json();",
+                  "pm.test('cleared, other fields kept', () => { pm.expect(t.assignee).to.eql(null); pm.expect(t.dueDate).to.eql(null); pm.expect(t.title).to.eql('Fix login page'); pm.expect(t.priority).to.eql('HIGH'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Owner: mark the task DONE (200)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/tasks/{{taskId}}/status",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"DONE\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('DONE and not overdue', () => { pm.expect(pm.response.json().status).to.eql('DONE'); pm.expect(pm.response.json().overdue).to.eql(false); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Owner: delete the task (204)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/tasks/{{taskId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 204', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Owner: deleted task is gone (404)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/tasks/{{taskId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 404', () => pm.response.to.have.status(404));"
                 ]
               }
             }
