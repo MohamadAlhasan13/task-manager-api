@@ -2,6 +2,51 @@
 
 Newest first. Each Phase 2 branch adds its results here.
 
+# Phase 2: authentication (`feature/auth`)
+
+Date: 2026-12-06 · Branch: `feature/auth` from `develop` @ `a5e281d`. Same environment as below.
+
+## Backend: `./mvnw -B -ntp clean verify`
+**BUILD SUCCESS.**
+
+| Test class | Kind | Tests | Result |
+|---|---|---|---|
+| `AuthFlowIntegrationTest` *(new)* | Integration, real HTTP + PostgreSQL container | 8 | ✅ |
+| `AuthControllerTest` *(new)* | Web slice | 12 | ✅ |
+| `AuthServiceTest` *(new)* | Unit (Mockito) | 8 | ✅ |
+| `JwtServiceTest` *(new)* | Unit | 7 | ✅ |
+| `JwtConfigTest` *(new)* | Unit + context runner | 3 | ✅ |
+| `CurrentUserTest` *(new)* | Unit | 3 | ✅ |
+| `ConfigurationProfilesTest` | Config (YAML), now also JWT settings | 3 | ✅ |
+| `SchemaMigrationTest` | Integration, plain SQL | 19 | ✅ |
+| `EntityMappingTest` | `@DataJpaTest` | 8 | ✅ |
+| `HealthControllerTest` | Web slice | 9 | ✅ |
+| `GlobalExceptionHandlerTest` | Web slice | 14 | ✅ |
+| `JsonSecurityErrorHandlerTest` | Unit | 2 | ✅ |
+| `TaskManagerApiApplicationTests` | Integration | 4 | ✅ |
+| `UtcTimeZoneTest` | Unit | 1 | ✅ |
+| **Total** | | **101** | **0 failures, 0 errors, 0 skipped** |
+
+**Check that the tests catch regressions:** with the stale-token rule (D-20) removed on purpose, `AuthControllerTest.aStaleTokenDoesNotBlockLogin` and `AuthFlowIntegrationTest.loginStillWorksWhenTheBrowserSendsAStaleToken` failed. The rule was restored and both passed again.
+
+## Manual checks (local Docker database, `java -jar` with `PORT=8081`)
+| Check | Result |
+|---|---|
+| Register a new user | 201 `{ id, name, email, createdAt }`, no password data |
+| Register the same email again | 409 "Email is already registered" |
+| Login with a wrong password | 401 "Invalid email or password" |
+| Login | 200 `{ accessToken, tokenType: "Bearer", expiresIn: 3600, user }` |
+| `GET /api/users/me` with the token | 200, same user |
+| `GET /api/users/me` without a token | 401 JSON, `WWW-Authenticate: Bearer` |
+| Application log | Contains no password or password hash |
+| `SPRING_PROFILES_ACTIVE=prod` with an empty `JWT_SECRET` | Startup fails: "app.jwt.secret (JWT_SECRET) is not set" |
+| `SPRING_PROFILES_ACTIVE=prod` with a 5-byte `JWT_SECRET` | Startup fails: "must be at least 32 bytes, but is 5" |
+
+## Postman
+Collection `docs/postman/task-manager-api.postman_collection.json` (folders "Health and security" and "Auth", 11 requests), run in the Postman Collection Runner against `http://localhost:8081`: **28 tests passed, 0 failed, 0 errors**.
+
+![Postman run: 28 tests passed](evidence/phase2-auth-postman-run.jpg)
+
 # Phase 2: database schema (`feature/db-schema`)
 
 Date: 2026-12-06 · Branch: `feature/db-schema` from `develop` @ `f4b95a8`. Same environment as below (Windows 11, JDK 25 compiling for release 21, Docker 29.8.2, `postgres:17-alpine`).

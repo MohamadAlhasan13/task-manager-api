@@ -21,7 +21,7 @@ The full request/response examples will live in the Postman collection (`docs/po
 | 201 | Created (register, project, member, task, comment) |
 | 204 | Deleted (task, member) |
 | 400 | Validation failed (body has `fieldErrors`), malformed JSON, missing or mistyped parameter |
-| 401 | No token, invalid token, expired token, or wrong login credentials |
+| 401 | No token, invalid token, expired token, or wrong login credentials. Token errors include `WWW-Authenticate: Bearer` |
 | 403 | Logged-in member trying an action their role doesn't allow |
 | 404 | Doesn't exist **or** the user isn't a member of its project |
 | 409 | Conflict: duplicate email, already a member, owner removing self, change to an archived project |

@@ -26,6 +26,8 @@ class ConfigurationProfilesTest {
 		assertThat(base).doesNotContainKeys("spring.datasource.url", "spring.datasource.username",
 				"spring.datasource.password");
 		assertThat(base.get("spring.profiles.default")).isEqualTo("local");
+		assertThat(base).doesNotContainKey("app.jwt.secret");
+		assertThat(base.get("app.jwt.expiration-minutes")).isEqualTo("${JWT_EXPIRATION_MINUTES:60}");
 	}
 
 	@Test
@@ -35,6 +37,9 @@ class ConfigurationProfilesTest {
 		assertThat(local.get("spring.datasource.url").toString()).contains("localhost:5433/taskmanager");
 		// Must not read the generic DB_* variables, which may belong to other projects on the machine.
 		assertThat(local.values()).noneMatch(v -> v.toString().contains("${DB_"));
+		// The development signing key never comes from the production variable.
+		assertThat(local.get("app.jwt.secret").toString()).startsWith("${LOCAL_JWT_SECRET:");
+		assertThat(local.values()).noneMatch(v -> v.toString().contains("${JWT_SECRET"));
 	}
 
 	@Test
@@ -45,6 +50,7 @@ class ConfigurationProfilesTest {
 		assertThat(prod.get("spring.datasource.username")).hasToString("${DB_USERNAME}");
 		assertThat(prod.get("spring.datasource.password")).hasToString("${DB_PASSWORD}");
 		assertThat(prod.get("app.cors.allowed-origins")).hasToString("${FRONTEND_ORIGIN}");
+		assertThat(prod.get("app.jwt.secret")).hasToString("${JWT_SECRET}");
 	}
 
 	private static Map<String, Object> load(String file) throws IOException {
