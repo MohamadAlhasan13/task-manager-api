@@ -67,7 +67,7 @@ Locally nothing needs to be set: the `local` profile has a development-only sign
 openssl rand -base64 32
 ```
 
-Try it with Postman: import `docs/postman/task-manager-api.postman_collection.json`, set `baseUrl`, and run the collection. The Auth folder registers a fresh user, logs in, and stores the token for the protected requests. The "Projects & Members" folder then adds a member and an outsider and checks every permission rule.
+Try it with Postman: import `docs/postman/task-manager-api.postman_collection.json`, set `baseUrl`, and run the collection. The Auth folder registers a fresh user, logs in, and stores the token for the protected requests. The "Projects & Members" folder then adds a member and an outsider and checks every permission rule. The "Tasks" folder covers the task rules, search, filters, sorting and paging.
 
 ## Projects and members
 All endpoints need `Authorization: Bearer <accessToken>`. A user only sees projects they belong to.
@@ -84,6 +84,20 @@ All endpoints need `Authorization: Bearer <accessToken>`. A user only sees proje
 | `DELETE /api/projects/{id}/members/{userId}` | Owner | 204. Their tasks in the project become unassigned. 409 for the owner |
 
 Checks run in this order: **404** if the project doesn't exist or you aren't a member (so other people's projects stay hidden), then **409** if the request changes an archived project, then **403** if a member tries an owner-only action. Archived projects can still be read.
+
+## Tasks
+| Endpoint | Who | Result |
+|---|---|---|
+| `POST /api/projects/{id}/tasks` `{ title, description?, assigneeId?, priority?, dueDate? }` | Owner | 201 task with a `Location` header. Starts as `TODO`; priority defaults to `MEDIUM` |
+| `GET /api/projects/{id}/tasks` | Member | 200 one page of tasks (query below) |
+| `GET /api/tasks/{id}` | Member | 200 |
+| `PATCH /api/tasks/{id}` | Owner | 200. Only the fields sent change; `null` clears `description`, `assigneeId` or `dueDate` |
+| `PATCH /api/tasks/{id}/status` `{ status }` | Owner or the assignee | 200. Any status can change to any other |
+| `DELETE /api/tasks/{id}` | Owner | 204. The task's comments are deleted with it |
+
+The assignee must be a member of the project (400 otherwise). A task is `overdue` when its due date is before today (UTC) and it isn't `DONE`. Tasks follow the same 404 → 409 → 403 order as projects: an outsider gets 404 "Task not found", and tasks of an archived project are read-only.
+
+**List query:** `q` (title contains, ignoring case), `status`, `priority`, `assigneeId` (a user id or `none`), `page` (from 0), `size` (1–100, default 20), `sort` (`createdAt` or `dueDate`, then `,asc` or `,desc`; default `createdAt,desc`). Filters combine, and tasks without a due date always come last. The response is `{ content, page, size, totalElements, totalPages }`. Invalid values get a 400.
 
 ## Running against Supabase
 ```
@@ -108,6 +122,8 @@ DB_USERNAME=... DB_PASSWORD=... FRONTEND_ORIGIN=https://<frontend> ./mvnw spring
 - `ProjectAccessTest`, `ProjectServiceTest`, `MemberServiceTest` (Mockito): the 404 → 409 → 403 order, partial updates, archiving, adding and removing members, and unassigning tasks on removal.
 - `ProjectControllerTest`, `MemberControllerTest`: web layer of the project and member endpoints (status codes, validation, `Location` header, JSON shape).
 - `ProjectFlowIntegrationTest`: owner, member and outsider over real HTTP on PostgreSQL, including the member's tasks becoming unassigned in the database.
+- `TaskServiceTest`, `TaskControllerTest`: task rules (assignee must be a member, owner-only edits, owner or assignee for the status, archived → 409), partial updates where `null` clears a field, overdue, sort parsing and every rejected query parameter.
+- `TaskFlowIntegrationTest`: owner, member and outsider over real HTTP on PostgreSQL, plus search, combined filters, sorting with tasks without a due date last, paging without overlaps, and comments deleted with their task.
 - `EntityMappingTest`: saves and reloads every entity (generated ids and timestamps, enums stored as text, date-only due dates, the composite member key, email normalization). Its startup also runs Hibernate's schema validation.
 
 The integration tests use a throwaway PostgreSQL container (Testcontainers), so they need Docker and are skipped when Docker isn't running. CI always runs them.

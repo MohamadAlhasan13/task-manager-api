@@ -78,7 +78,7 @@ Produced by `GlobalExceptionHandler` (MVC errors) and `JsonSecurityErrorHandler`
 ### Tasks
 | Method | Path | Who | Request | Success | Errors |
 |---|---|---|---|---|---|
-| GET | `/api/projects/{id}/tasks` | Member | Query below | **200** `Page<TaskResponse>` | 400 bad filter, 404 |
+| GET | `/api/projects/{id}/tasks` | Member | Query below | **200** `PageResponse<TaskResponse>` | 400 bad filter, 404 |
 | POST | `/api/projects/{id}/tasks` | Owner | `{ title, description?, assigneeId?, priority?, dueDate? }` | **201** `TaskResponse` (status `TODO`) | 400 (incl. assignee not a member), 403, 404, 409 archived |
 | GET | `/api/tasks/{id}` | Member | – | **200** `TaskResponse` | 404 |
 | PATCH | `/api/tasks/{id}` | Owner | any of `{ title, description, assigneeId, priority, dueDate }`; `null` clears optional fields | **200** `TaskResponse` | 400, 403, 404, 409 archived |
@@ -92,9 +92,10 @@ Produced by `GlobalExceptionHandler` (MVC errors) and `JsonSecurityErrorHandler`
 | `status` | `status=TODO` | Filter by status |
 | `priority` | `priority=HIGH` | Filter by priority |
 | `assigneeId` | `assigneeId=<uuid>` or `assigneeId=none` | Filter by assignee, or unassigned |
-| `page`, `size` | `page=0&size=20` | Pagination |
+| `page`, `size` | `page=0&size=20` | Pagination (page from 0, size 1–100, default 20) |
 | `sort` | `sort=dueDate,asc` | `createdAt` or `dueDate`, `asc`/`desc`; tasks without due date last |
 
+`PageResponse<T>` = `{ content: T[], page, size, totalElements, totalPages }`
 `TaskResponse` = `{ id, projectId, title, description, status, priority, dueDate, assignee: UserSummary | null, overdue: boolean, createdAt, updatedAt }`
 
 ### Comments

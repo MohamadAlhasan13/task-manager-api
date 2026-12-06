@@ -2,6 +2,30 @@
 
 Newest first. Each Phase 2 branch adds its results here.
 
+# Phase 2: tasks (`feature/tasks`)
+
+Date: 2026-12-06 · Branch: `feature/tasks` from `develop` @ `249fa17`. Same environment as below.
+
+## Backend: `./mvnw -B -ntp clean verify`
+**BUILD SUCCESS** in 1 min 3 s.
+
+| Test class | Kind | Tests | Result |
+|---|---|---|---|
+| `TaskFlowIntegrationTest` *(new)* | Integration, real HTTP + PostgreSQL container | 11 | ✅ |
+| `TaskControllerTest` *(new)* | Web slice | 10 | ✅ |
+| `TaskServiceTest` *(new)* | Unit (Mockito) | 10 | ✅ |
+| Earlier tests (unchanged) | | 138 | ✅ |
+| **Total** | | **169** | **0 failures, 0 errors, 0 skipped** |
+
+**Check that the tests catch regressions:** with the "owner or assignee" status rule turned off on purpose, `TaskServiceTest.onlyTheOwnerEditsOrDeletesButTheAssigneeMayChangeTheStatus` and `TaskFlowIntegrationTest.bobMovesHisOwnTaskButCantEditItOrTouchOthers` failed. The rule was restored and both passed again.
+
+## Postman
+Collection `docs/postman/task-manager-api.postman_collection.json` (folders "Health and security", "Auth", "Projects & Members" and the new "Tasks", 51 requests), run in the Postman Collection Runner against `http://localhost:8081` on the local Docker database: **99 tests passed, 0 failed, 0 errors**.
+
+The new folder creates a project, adds the member, then checks: a task for the member due yesterday (201, overdue), an unassigned task with defaults, a non-member assignee (400), the member changing their own task's status (200) but not its title (403) or another task's status (403), the outsider (404), search with filters, `assigneeId=none`, sorting by due date with paging, an unknown sort field (400), clearing assignee and due date with `null`, DONE is not overdue, delete (204) and the deleted task (404).
+
+![Postman run: 99 tests passed](evidence/phase2-tasks-postman-run.jpg)
+
 # Phase 2: projects and members (`feature/projects`)
 
 Date: 2026-12-06 · Branch: `feature/projects` from `develop` @ `391cad4`. Same environment as below.
