@@ -67,7 +67,7 @@ Locally nothing needs to be set: the `local` profile has a development-only sign
 openssl rand -base64 32
 ```
 
-Try it with Postman: import `docs/postman/task-manager-api.postman_collection.json`, set `baseUrl`, and run the collection. The Auth folder registers a fresh user, logs in, and stores the token for the protected requests. The "Projects & Members" folder then adds a member and an outsider and checks every permission rule. The "Tasks" folder covers the task rules, search, filters, sorting and paging.
+Try it with Postman: import `docs/postman/task-manager-api.postman_collection.json`, set `baseUrl`, and run the collection. The Auth folder registers a fresh user, logs in, and stores the token for the protected requests. The "Projects & Members" folder then adds a member and an outsider and checks every permission rule. The "Tasks" folder covers the task rules, search, filters, sorting and paging, and "Comments & Dashboard" covers comments and the dashboard.
 
 ## Projects and members
 All endpoints need `Authorization: Bearer <accessToken>`. A user only sees projects they belong to.
@@ -99,6 +99,19 @@ The assignee must be a member of the project (400 otherwise). A task is `overdue
 
 **List query:** `q` (title contains, ignoring case), `status`, `priority`, `assigneeId` (a user id or `none`), `page` (from 0), `size` (1–100, default 20), `sort` (`createdAt` or `dueDate`, then `,asc` or `,desc`; default `createdAt,desc`). Filters combine, and tasks without a due date always come last. The response is `{ content, page, size, totalElements, totalPages }`. Invalid values get a 400.
 
+## Comments and dashboard
+| Endpoint | Who | Result |
+|---|---|---|
+| `GET /api/tasks/{id}/comments` | Member | 200 comments, oldest first, each with `author` and `createdAt` |
+| `POST /api/tasks/{id}/comments` `{ body }` | Member (owner included) | 201 comment. Body trimmed, 1–2000 characters. 409 on an archived project |
+| `GET /api/projects/{id}/dashboard` | Member | 200 `{ projectId, statusCounts, overdueCount, overdueTasks, myTaskCount, myTasks }` |
+
+- `statusCounts` always has `TODO`, `IN_PROGRESS` and `DONE`, with 0 for a status that has no tasks.
+- `overdueTasks` are tasks due before today (UTC) that aren't `DONE`, oldest due date first.
+- `myTasks` are my tasks that aren't `DONE`, soonest due date first, tasks without a due date last.
+- Each list holds at most 50 tasks; `overdueCount` and `myTaskCount` are the full totals.
+- Comments can't be edited or deleted in V1, and they're deleted together with their task. An outsider gets 404, and archived projects stay readable.
+
 ## Running against Supabase
 ```
 SPRING_PROFILES_ACTIVE=prod DB_URL=jdbc:postgresql://<host>:5432/postgres?sslmode=require \
@@ -124,6 +137,8 @@ DB_USERNAME=... DB_PASSWORD=... FRONTEND_ORIGIN=https://<frontend> ./mvnw spring
 - `ProjectFlowIntegrationTest`: owner, member and outsider over real HTTP on PostgreSQL, including the member's tasks becoming unassigned in the database.
 - `TaskServiceTest`, `TaskControllerTest`: task rules (assignee must be a member, owner-only edits, owner or assignee for the status, archived → 409), partial updates where `null` clears a field, overdue, sort parsing and every rejected query parameter.
 - `TaskFlowIntegrationTest`: owner, member and outsider over real HTTP on PostgreSQL, plus search, combined filters, sorting with tasks without a due date last, paging without overlaps, and comments deleted with their task.
+- `CommentServiceTest`, `DashboardServiceTest`, `CommentAndDashboardControllerTest`: comment rules and validation, status counts with zeros, "today" in UTC, the 50-task limit with totals.
+- `CommentDashboardIntegrationTest`: comments from owner and member oldest first, outsiders, archived projects, and dashboard numbers checked against tasks in PostgreSQL (including 60 overdue tasks: 50 listed, total 60).
 - `EntityMappingTest`: saves and reloads every entity (generated ids and timestamps, enums stored as text, date-only due dates, the composite member key, email normalization). Its startup also runs Hibernate's schema validation.
 
 The integration tests use a throwaway PostgreSQL container (Testcontainers), so they need Docker and are skipped when Docker isn't running. CI always runs them.

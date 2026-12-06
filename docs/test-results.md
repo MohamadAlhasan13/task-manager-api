@@ -2,6 +2,31 @@
 
 Newest first. Each Phase 2 branch adds its results here.
 
+# Phase 2: comments and dashboard (`feature/comments-dashboard`)
+
+Date: 2026-12-06 · Branch: `feature/comments-dashboard` from `develop` @ `1bd4725`. Same environment as below.
+
+## Backend: `./mvnw -B -ntp clean verify`
+**BUILD SUCCESS** in 1 min 9 s.
+
+| Test class | Kind | Tests | Result |
+|---|---|---|---|
+| `CommentDashboardIntegrationTest` *(new)* | Integration, real HTTP + PostgreSQL container | 6 | ✅ |
+| `CommentAndDashboardControllerTest` *(new)* | Web slice | 6 | ✅ |
+| `CommentServiceTest` *(new)* | Unit (Mockito) | 4 | ✅ |
+| `DashboardServiceTest` *(new)* | Unit (Mockito) | 3 | ✅ |
+| Earlier tests (unchanged) | | 169 | ✅ |
+| **Total** | | **188** | **0 failures, 0 errors, 0 skipped** |
+
+**Check that the tests catch regressions:** with the archived-project check on new comments removed on purpose, `CommentServiceTest.anArchivedProjectsTaskCantGetNewComments` and `CommentDashboardIntegrationTest.commentsOfAnArchivedProjectAreReadOnly` failed. The check was restored and both passed again.
+
+## Postman
+Collection `docs/postman/task-manager-api.postman_collection.json` (five folders, 64 requests, the new one "Comments & Dashboard"), run in the Postman Collection Runner against `http://localhost:8081` on the local Docker database: **123 tests passed, 0 failed, 0 errors**.
+
+The new folder checks: member and owner comment (201, trimmed, with author), oldest first, blank comment (400), outsider (404), the member's dashboard (counts `{ TODO: 2, IN_PROGRESS: 0, DONE: 0 }`, one overdue task, my tasks), the owner's dashboard (no tasks of mine), outsider dashboard (404), then after archiving: new comment (409), comments and dashboard still readable.
+
+![Postman run: 123 tests passed](evidence/phase2-comments-dashboard-postman-run.jpg)
+
 # Phase 2: tasks (`feature/tasks`)
 
 Date: 2026-12-06 · Branch: `feature/tasks` from `develop` @ `249fa17`. Same environment as below.
