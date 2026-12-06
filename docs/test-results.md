@@ -2,6 +2,44 @@
 
 Newest first. Each Phase 2 branch adds its results here.
 
+# Phase 2 summary (backend)
+
+All Phase 2 branches were developed from `develop` and merged through reviewed PRs with green CI:
+
+| Requirement | Branch / PR | Endpoints or result | Tests | Evidence |
+|---|---|---|---|---|
+| Database migrations | `feature/db-schema` (#9) | Flyway V1–V5: users, projects, members, tasks, comments, RLS | `SchemaMigrationTest` 19, `EntityMappingTest` 8 | Applied on local Docker and on Supabase |
+| Authentication (FR-01–03) | `feature/auth` (#10) | `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/users/me` | 41 new (unit, web, integration) | Postman 28/28 |
+| Authorization + projects and members (FR-04, FR-05) | `feature/projects` (#11) | `/api/projects`, `/api/projects/{id}/members`; 404 → 409 → 403 | 37 new | Postman 68/68 |
+| Tasks, status, priority, search (FR-06–09) | `feature/tasks` (#12) | `/api/projects/{id}/tasks`, `/api/tasks/{id}`, `/status` | 31 new | Postman 99/99 |
+| Comments and dashboard (FR-10, FR-11) | `feature/comments-dashboard` (#13) | `/api/tasks/{id}/comments`, `/api/projects/{id}/dashboard` | 19 new | Postman 123/123 |
+| Supabase connection + Postman verification | `feature/supabase-postman` | `prod` profile on Supabase, `run-prod.ps1`, Newman in CI | 188 total + Newman job | Newman 123/123 on Supabase |
+
+# Phase 2: Supabase connection and Postman (`feature/supabase-postman`)
+
+Date: 2026-12-06 · Branch: `feature/supabase-postman` from `develop` @ `ab615b2`. Same environment as below. No application code changed in this branch; `./mvnw clean verify` stays at **188 tests, 0 failures, 0 skipped**.
+
+## Running against Supabase
+Supabase project `task-manager` (Free plan, region ap-southeast-1), connected through the session pooler with `.\scripts\run-prod.ps1` (`SPRING_PROFILES_ACTIVE=prod`).
+
+| Check | Result |
+|---|---|
+| First start on the empty Supabase database | Flyway: "Successfully applied 5 migrations to schema "public", now at version v5"; Hibernate validation passed; app started |
+| `flyway_schema_history` on Supabase | V1–V5, all `success = t` |
+| Row-level security | Enabled on `users`, `projects`, `project_members`, `tasks`, `comments`, with 0 policies |
+| Data API roles (`anon`, `authenticated`) | No SELECT or INSERT privilege on any table, `flyway_schema_history` included; `SET ROLE anon; SELECT ... FROM users` → "permission denied" |
+| Tables owner | `postgres` (the role the API connects as; RLS doesn't restrict the owner) |
+| Data written by the Postman run | 3 users, 2 projects, 2 tasks, 2 comments; every `password_hash` is a BCrypt hash |
+| CORS | Preflight from `http://localhost:5173` → 200; from another origin → 403 |
+| Secrets | The database password and JWTs don't appear in the app log or the Newman output |
+| `run-prod.ps1` | Missing values → clear error; the Supabase `postgresql://` URI is converted to JDBC |
+
+## Postman against Supabase
+Newman run of the full collection (`docs/postman/task-manager-api.postman_collection.json`, 64 requests, 5 folders) with `docs/postman/local.postman_environment.json`, against the API running on Supabase: **123 assertions passed, 0 failed**. Average response time 1.4 s because the database is in Singapore (decision D-38). Full output: [evidence/phase2-supabase-newman-run.txt](evidence/phase2-supabase-newman-run.txt).
+
+## CI
+New job **Postman collection (Newman)**: builds the jar, starts it with a PostgreSQL 17 service container and runs the whole collection with Newman. Locally the same command passed 123/123 against Docker PostgreSQL.
+
 # Phase 2: comments and dashboard (`feature/comments-dashboard`)
 
 Date: 2026-12-06 · Branch: `feature/comments-dashboard` from `develop` @ `1bd4725`. Same environment as below.
