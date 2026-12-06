@@ -1,7 +1,10 @@
 package com.taskmanager.api.repository;
 
 import com.taskmanager.api.entity.Task;
+import com.taskmanager.api.entity.TaskStatus;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.domain.Page;
@@ -29,6 +32,25 @@ public interface TaskRepository extends JpaRepository<Task, UUID>, JpaSpecificat
 	@Override
 	@EntityGraph(attributePaths = "assignee")
 	Page<Task> findAll(Specification<Task> spec, Pageable pageable);
+
+	/** Task counts per status in a project, in one grouped query (dashboard). Statuses with no tasks are missing. */
+	@Query("""
+			select new com.taskmanager.api.repository.StatusCount(t.status, count(t))
+			from Task t
+			where t.project.id = :projectId
+			group by t.status
+			""")
+	List<StatusCount> countByStatus(UUID projectId);
+
+	/** Overdue tasks: due before {@code today} and not in {@code excluded} (DONE). With the assignee. */
+	@EntityGraph(attributePaths = "assignee")
+	Page<Task> findByProject_IdAndStatusNotAndDueDateBefore(UUID projectId, TaskStatus excluded, LocalDate today,
+			Pageable pageable);
+
+	/** A user's tasks in a project that are not in {@code excluded} (DONE). With the assignee. */
+	@EntityGraph(attributePaths = "assignee")
+	Page<Task> findByProject_IdAndAssignee_IdAndStatusNot(UUID projectId, UUID assigneeId, TaskStatus excluded,
+			Pageable pageable);
 
 	/**
 	 * Unassigns every task of the user in the project in one statement (member removal, FR-05).

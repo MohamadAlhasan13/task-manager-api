@@ -115,8 +115,10 @@ Produced by `GlobalExceptionHandler` (MVC errors) and `JsonSecurityErrorHandler`
 {
   "projectId": "7c0...",
   "statusCounts": { "TODO": 4, "IN_PROGRESS": 2, "DONE": 7 },
-  "overdueTasks": [ /* TaskResponse, due date before today (UTC) and not DONE */ ],
-  "myTasks": [ /* TaskResponse assigned to the current user, not DONE */ ]
+  "overdueCount": 3,
+  "overdueTasks": [ /* TaskResponse, due date before today (UTC) and not DONE; oldest due date first; at most 50 */ ],
+  "myTaskCount": 2,
+  "myTasks": [ /* TaskResponse assigned to the current user, not DONE; soonest due date first, no due date last; at most 50 */ ]
 }
 ```
 

@@ -35,6 +35,9 @@ Short log of decisions and corrections made during AI-assisted development (spec
 | D-29 | 2026-12-06 | Task list sorting accepts only `createdAt` and `dueDate`, puts tasks without a due date last in both directions, and breaks ties by id; page size is 1–100 | Spec FR-09. Sorting by any column would let clients sort by unindexed or internal fields. The id tie-break keeps pages from overlapping or skipping tasks |
 | D-30 | 2026-12-06 | `%` and `_` in the search text are matched literally | Otherwise searching for "100%" or "a_b" would match unrelated titles |
 | D-31 | 2026-12-06 | A member who isn't the assignee gets 403 when changing a task's status; an outsider gets 404 "Task not found" | Spec FR-07 and D-09: members can see the task, so 403 is honest; outsiders must not learn the task exists |
+| D-32 | 2026-12-06 | Dashboard lists (`overdueTasks`, `myTasks`) hold at most 50 tasks, and the response adds `overdueCount` and `myTaskCount` with the full totals | A dashboard shouldn't return an unbounded list; the totals still show the real numbers. Agreed with the user before implementing |
+| D-33 | 2026-12-06 | Status counts come from one grouped `count` query and are filled in with 0 for missing statuses; the lists are two small paged queries | The dashboard never loads all of a project's tasks, and the frontend always gets all three statuses |
+| D-34 | 2026-12-06 | Comments are read oldest first with their authors in one query (ties by id); any member, owner included, may comment; adding a comment to an archived project's task is a 409 | Spec FR-10 and the archived rule (D-22). Editing and deleting comments stay out of V1 (open question) |
 
 ## Open assumptions (need team lead confirmation)
 See the "Open questions" section of the [requirements summary](01-requirements-summary.md#open-questions-for-the-team-lead): un-archiving, ownership transfer, editing/deleting comments, JWT lifetime.
