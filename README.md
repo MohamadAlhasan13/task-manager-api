@@ -113,10 +113,33 @@ The assignee must be a member of the project (400 otherwise). A task is `overdue
 - Comments can't be edited or deleted in V1, and they're deleted together with their task. An outsider gets 404, and archived projects stay readable.
 
 ## Running against Supabase
-```
-SPRING_PROFILES_ACTIVE=prod DB_URL=jdbc:postgresql://<host>:5432/postgres?sslmode=require \
-DB_USERNAME=... DB_PASSWORD=... FRONTEND_ORIGIN=https://<frontend> ./mvnw spring-boot:run
-```
+The `prod` profile connects to Supabase PostgreSQL. Flyway creates the schema (V1–V5) on the first start.
+
+1. **Create a project** at [supabase.com/dashboard](https://supabase.com/dashboard) (Free plan is enough). Save the database password; Supabase shows it only once (it can be reset later under Connect).
+2. **Find the connection details:** click **Connect** at the top of the project → **Direct** (Connection string) → **Session pooler**. Use the session pooler: it works on IPv4 networks and supports prepared statements. The transaction pooler (port 6543) does not.
+3. **Create `.env.prod`** (ignored by git) from `.env.example` and fill in:
+   ```
+   DB_URL=jdbc:postgresql://<host from "Connection parameters">:5432/postgres?sslmode=require
+   DB_USERNAME=postgres.<project-ref>
+   DB_PASSWORD=<database password>
+   FRONTEND_ORIGIN=http://localhost:5173
+   PORT=8081
+   ```
+   `DB_URL` may also be the `postgresql://...` URI that Supabase shows; the script converts it.
+4. **Start the API:**
+   ```
+   .\scripts\run-prod.ps1
+   ```
+   The script reads `.env.prod`, generates a `JWT_SECRET` for the run if none is set, builds the jar if needed and starts it with `SPRING_PROFILES_ACTIVE=prod`. It stops with a clear message if a value is missing.
+5. **Check it:** `GET http://localhost:8081/api/health`, then run the Postman collection with the `local` environment (see below).
+
+Other platforms: set the same variables (`SPRING_PROFILES_ACTIVE=prod`, `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `FRONTEND_ORIGIN`, `JWT_SECRET`) in the environment and run the jar.
+
+## Postman
+- `docs/postman/task-manager-api.postman_collection.json`: 64 requests in 5 folders (health, auth, projects and members, tasks, comments and dashboard). Run the folders in order; each run registers fresh users, so it can be repeated against the same database.
+- `docs/postman/local.postman_environment.json`: `baseUrl = http://localhost:8081`. Select it in Postman, or edit `baseUrl` for another address.
+- From the command line: `npx newman@6 run docs/postman/task-manager-api.postman_collection.json -e docs/postman/local.postman_environment.json`
+- CI runs the same collection with Newman on every push and PR (see below).
 
 ## Tests
 ```
@@ -167,12 +190,13 @@ Every error uses the same JSON body:
 - Stateless: no sessions and no CSRF tokens. JWTs are sent in the `Authorization` header.
 - Passwords are hashed with BCrypt (`PasswordEncoder` bean).
 - CORS allows only `FRONTEND_ORIGIN`.
-- In Supabase, enable RLS with no policies on the app tables so the public Data API can't read them. The backend connects as the database owner and enforces authorization itself.
+- Supabase's public Data API can't reach the data: the `anon` and `authenticated` roles have no privileges on our tables, and RLS is enabled with no policies as a second layer (`V5`, decision D-14). The backend connects as the table owner and enforces authorization itself. Checked on the real Supabase project (see [test results](docs/test-results.md)).
+- `.env.prod` holds the Supabase password locally and is ignored by git.
 
 Latest full build and test run: [docs/test-results.md](docs/test-results.md).
 
 ## Continuous integration
-`.github/workflows/ci.yml` runs on every push and pull request to `develop` and `main`. It sets up JDK 21 (Temurin) with a Maven cache, then runs `./mvnw -B verify`, which compiles, runs every test including the Testcontainers one, and packages the jar. Surefire reports are uploaded as an artifact.
+`.github/workflows/ci.yml` runs on every push and pull request to `develop` and `main`. It sets up JDK 21 (Temurin) with a Maven cache, then runs `./mvnw -B verify`, which compiles, runs every test including the Testcontainers one, and packages the jar. Surefire reports are uploaded as an artifact. A second job, **Postman collection (Newman)**, starts the app with a fresh PostgreSQL service and runs every request in `docs/postman` with Newman; its report and the app log are uploaded as an artifact.
 
 ## Git workflow
 - `main` holds released phases. Never push or merge into it directly; the team lead merges `develop` → `main` after approval.
