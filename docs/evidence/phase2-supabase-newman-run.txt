@@ -1,0 +1,345 @@
+(node:22764) [DEP0176] DeprecationWarning: fs.F_OK is deprecated, use fs.constants.F_OK instead
+(Use `node --trace-deprecation ...` to show where the warning was created)
+newman
+
+Task Manager API
+
+□ Health and security
+└ Health check (public)
+  GET http://localhost:8081/api/health [200 OK, 475B, 431ms]
+  √  status 200
+  √  API is UP
+
+└ Protected endpoint without token (expect 401)
+  GET http://localhost:8081/api/projects [401 Unauthorized, 593B, 335ms]
+  √  status 401
+  √  ApiError body
+
+□ Auth
+└ Register a new user (201)
+  POST http://localhost:8081/api/auth/register [201 Created, 573B, 4.3s]
+  √  status 201
+  √  returns the user
+  √  has id and createdAt
+  √  no password data in the response
+
+└ Register the same email again (409)
+  POST http://localhost:8081/api/auth/register [409 Conflict, 575B, 1539ms]
+  √  status 409
+  √  message
+
+└ Register with invalid fields (400)
+  POST http://localhost:8081/api/auth/register [400 Bad Request, 674B, 242ms]
+  √  status 400
+  √  field errors for name, email and password
+
+└ Login with a wrong password (401)
+  POST http://localhost:8081/api/auth/login [401 Unauthorized, 578B, 1354ms]
+  √  status 401
+  √  generic message
+  √  no token
+
+└ Login with an unknown email (401, same message)
+  POST http://localhost:8081/api/auth/login [401 Unauthorized, 575B, 908ms]
+  √  status 401
+  √  same message as a wrong password
+
+└ Login (200, saves the token)
+  POST http://localhost:8081/api/auth/login [200 OK, 837B, 1306ms]
+  √  status 200
+  √  bearer token
+  √  expiresIn in seconds
+  √  returns the user
+
+└ Get my profile (200)
+  GET http://localhost:8081/api/users/me [200 OK, 568B, 912ms]
+  √  status 200
+  √  it is me
+  √  no password data in the response
+
+└ Get my profile without a token (401)
+  GET http://localhost:8081/api/users/me [401 Unauthorized, 593B, 34ms]
+  √  status 401
+  √  Bearer challenge
+
+└ Get my profile with an invalid token (401)
+  GET http://localhost:8081/api/users/me [401 Unauthorized, 593B, 70ms]
+  √  status 401
+  √  JSON error
+
+□ Projects & Members
+└ Register a second user: the member (201)
+  POST http://localhost:8081/api/auth/register [201 Created, 568B, 1298ms]
+  √  status 201
+
+└ Login as the member (200)
+  POST http://localhost:8081/api/auth/login [200 OK, 832B, 1061ms]
+  √  status 200
+
+└ Register a third user: the outsider (201)
+  POST http://localhost:8081/api/auth/register [201 Created, 572B, 1423ms]
+  √  status 201
+
+└ Login as the outsider (200)
+  POST http://localhost:8081/api/auth/login [200 OK, 836B, 1012ms]
+  √  status 200
+
+└ Owner: create a project (201)
+  POST http://localhost:8081/api/projects [201 Created, 814B, 2.2s]
+  √  status 201
+  √  I am the owner
+  √  Location header
+
+└ Owner: list my projects (200)
+  GET http://localhost:8081/api/projects [200 OK, 530B, 957ms]
+  √  status 200
+  √  listed as owner with 1 member
+
+└ Owner: add the member by email (201)
+  POST http://localhost:8081/api/projects/334af78c-df81-4e5f-b03e-38b1269b85b3/members [201 Created, 585B, 2.6s]
+  √  status 201
+  √  the member
+
+└ Owner: add the same member again (409)
+  POST http://localhost:8081/api/projects/334af78c-df81-4e5f-b03e-38b1269b85b3/members [409 Conflict, 628B, 1826ms]
+  √  status 409
+  √  message
+
+└ Owner: add an unknown email (404)
+  POST http://localhost:8081/api/projects/334af78c-df81-4e5f-b03e-38b1269b85b3/members [404 Not Found, 613B, 1419ms]
+  √  status 404
+  √  message
+
+└ Member: list my projects (200)
+  GET http://localhost:8081/api/projects [200 OK, 531B, 671ms]
+  √  status 200
+  √  listed as member
+
+└ Member: view the project (200)
+  GET http://localhost:8081/api/projects/334af78c-df81-4e5f-b03e-38b1269b85b3 [200 OK, 741B, 1007ms]
+  √  status 200
+  √  role MEMBER
+
+└ Member: list members (200, owner first)
+  GET http://localhost:8081/api/projects/334af78c-df81-4e5f-b03e-38b1269b85b3/members [200 OK, 751B, 1433ms]
+  √  status 200
+  √  two members, owner first
+
+└ Member: edit the project (403)
+  PATCH http://localhost:8081/api/projects/334af78c-df81-4e5f-b03e-38b1269b85b3 [403 Forbidden, 616B, 1148ms]
+  √  status 403
+  √  message
+
+└ Outsider: view the project (404)
+  GET http://localhost:8081/api/projects/334af78c-df81-4e5f-b03e-38b1269b85b3 [404 Not Found, 599B, 1214ms]
+  √  status 404
+  √  message
+
+└ Outsider: list members (404)
+  GET http://localhost:8081/api/projects/334af78c-df81-4e5f-b03e-38b1269b85b3/members [404 Not Found, 607B, 1175ms]
+  √  status 404
+
+└ Owner: edit the name only (200)
+  PATCH http://localhost:8081/api/projects/334af78c-df81-4e5f-b03e-38b1269b85b3 [200 OK, 743B, 1587ms]
+  √  status 200
+  √  name changed, description kept
+
+└ Owner: remove themselves (409)
+  DELETE http://localhost:8081/api/projects/334af78c-df81-4e5f-b03e-38b1269b85b3/members/c5f90a10-02fb-4e2b-82d5-cb6d49ae7351 [409 Conflict, 659B, 1119ms]
+  √  status 409
+  √  message
+
+└ Owner: remove the member (204)
+  DELETE http://localhost:8081/api/projects/334af78c-df81-4e5f-b03e-38b1269b85b3/members/963dc785-8c90-4a20-846c-a164ea89f6a8 [204 No Content, 371B, 2.8s]
+  √  status 204
+
+└ Removed member: view the project (404)
+  GET http://localhost:8081/api/projects/334af78c-df81-4e5f-b03e-38b1269b85b3 [404 Not Found, 599B, 1111ms]
+  √  status 404
+
+└ Owner: archive the project (200)
+  POST http://localhost:8081/api/projects/334af78c-df81-4e5f-b03e-38b1269b85b3/archive [200 OK, 742B, 1431ms]
+  √  status 200
+  √  archived
+
+└ Owner: archive again (409)
+  POST http://localhost:8081/api/projects/334af78c-df81-4e5f-b03e-38b1269b85b3/archive [409 Conflict, 615B, 1150ms]
+  √  status 409
+  √  message
+
+└ Owner: edit the archived project (409)
+  PATCH http://localhost:8081/api/projects/334af78c-df81-4e5f-b03e-38b1269b85b3 [409 Conflict, 617B, 1168ms]
+  √  status 409
+  √  message
+
+└ Owner: archived project is still readable (200)
+  GET http://localhost:8081/api/projects/334af78c-df81-4e5f-b03e-38b1269b85b3 [200 OK, 742B, 1294ms]
+  √  status 200
+  √  still archived, name unchanged
+
+□ Tasks
+└ Owner: create a project for tasks (201)
+  POST http://localhost:8081/api/projects [201 Created, 811B, 1922ms]
+  √  status 201
+
+└ Owner: add the member (201)
+  POST http://localhost:8081/api/projects/b9cb92b0-95bc-4cc6-b5d8-6e532943b5ee/members [201 Created, 585B, 2.6s]
+  √  status 201
+
+└ Owner: create a task for the member, due yesterday (201)
+  POST http://localhost:8081/api/projects/b9cb92b0-95bc-4cc6-b5d8-6e532943b5ee/tasks [201 Created, 900B, 2.3s]
+  √  status 201
+  √  TODO, assigned to the member, overdue
+  √  Location header
+
+└ Owner: create an unassigned task (201, defaults)
+  POST http://localhost:8081/api/projects/b9cb92b0-95bc-4cc6-b5d8-6e532943b5ee/tasks [201 Created, 799B, 1493ms]
+  √  status 201
+  √  TODO, MEDIUM, no assignee
+
+└ Owner: assign to a non-member (400)
+  POST http://localhost:8081/api/projects/b9cb92b0-95bc-4cc6-b5d8-6e532943b5ee/tasks [400 Bad Request, 604B, 1364ms]
+  √  status 400
+  √  message
+
+└ Member: change the status of their task (200)
+  PATCH http://localhost:8081/api/tasks/d4cb8107-6a2f-49e7-a5d6-3dff895b28b3/status [200 OK, 836B, 1476ms]
+  √  status 200
+  √  IN_PROGRESS
+
+└ Member: edit the title of their task (403)
+  PATCH http://localhost:8081/api/tasks/d4cb8107-6a2f-49e7-a5d6-3dff895b28b3 [403 Forbidden, 613B, 1112ms]
+  √  status 403
+  √  message
+
+└ Member: change the status of a task that isn't theirs (403)
+  PATCH http://localhost:8081/api/tasks/52ae2d1f-4e77-4344-8331-6bd9e0fe1227/status [403 Forbidden, 646B, 1131ms]
+  √  status 403
+  √  message
+
+└ Outsider: view the task (404)
+  GET http://localhost:8081/api/tasks/d4cb8107-6a2f-49e7-a5d6-3dff895b28b3 [404 Not Found, 593B, 1196ms]
+  √  status 404
+  √  message
+
+└ Member: search and filter (200)
+  GET http://localhost:8081/api/projects/b9cb92b0-95bc-4cc6-b5d8-6e532943b5ee/tasks?q=LOGIN&priority=HIGH&status=IN_PROGRESS [200 OK, 902B, 1839ms]
+  √  status 200
+  √  only the login task
+
+└ Owner: list unassigned tasks (200)
+  GET http://localhost:8081/api/projects/b9cb92b0-95bc-4cc6-b5d8-6e532943b5ee/tasks?assigneeId=none [200 OK, 794B, 1563ms]
+  √  status 200
+  √  only the unassigned task
+
+└ Owner: sort by due date, one per page (200)
+  GET http://localhost:8081/api/projects/b9cb92b0-95bc-4cc6-b5d8-6e532943b5ee/tasks?sort=dueDate,asc&size=1 [200 OK, 901B, 1926ms]
+  √  status 200
+  √  paging totals
+  √  task with a due date first
+
+└ Owner: unknown sort field (400)
+  GET http://localhost:8081/api/projects/b9cb92b0-95bc-4cc6-b5d8-6e532943b5ee/tasks?sort=title [400 Bad Request, 634B, 27ms]
+  √  status 400
+
+└ Owner: clear assignee and due date with null (200)
+  PATCH http://localhost:8081/api/tasks/d4cb8107-6a2f-49e7-a5d6-3dff895b28b3 [200 OK, 728B, 1573ms]
+  √  status 200
+  √  cleared, other fields kept
+
+└ Owner: mark the task DONE (200)
+  PATCH http://localhost:8081/api/tasks/d4cb8107-6a2f-49e7-a5d6-3dff895b28b3/status [200 OK, 721B, 1543ms]
+  √  status 200
+  √  DONE and not overdue
+
+└ Owner: delete the task (204)
+  DELETE http://localhost:8081/api/tasks/d4cb8107-6a2f-49e7-a5d6-3dff895b28b3 [204 No Content, 371B, 1512ms]
+  √  status 204
+
+└ Owner: deleted task is gone (404)
+  GET http://localhost:8081/api/tasks/d4cb8107-6a2f-49e7-a5d6-3dff895b28b3 [404 Not Found, 590B, 669ms]
+  √  status 404
+
+□ Comments & Dashboard
+└ Member: comment on a task (201)
+  POST http://localhost:8081/api/tasks/52ae2d1f-4e77-4344-8331-6bd9e0fe1227/comments [201 Created, 652B, 1884ms]
+  √  status 201
+  √  trimmed, with author and time
+
+└ Owner: reply (201)
+  POST http://localhost:8081/api/tasks/52ae2d1f-4e77-4344-8331-6bd9e0fe1227/comments [201 Created, 654B, 1520ms]
+  √  status 201
+
+└ Member: list comments, oldest first (200)
+  GET http://localhost:8081/api/tasks/52ae2d1f-4e77-4344-8331-6bd9e0fe1227/comments [200 OK, 883B, 1673ms]
+  √  status 200
+  √  two comments in order
+
+└ Member: blank comment (400)
+  POST http://localhost:8081/api/tasks/52ae2d1f-4e77-4344-8331-6bd9e0fe1227/comments [400 Bad Request, 623B, 37ms]
+  √  status 400
+  √  field error
+
+└ Outsider: list comments (404)
+  GET http://localhost:8081/api/tasks/52ae2d1f-4e77-4344-8331-6bd9e0fe1227/comments [404 Not Found, 602B, 1163ms]
+  √  status 404
+  √  message
+
+└ Owner: create an overdue task for the member (201)
+  POST http://localhost:8081/api/projects/b9cb92b0-95bc-4cc6-b5d8-6e532943b5ee/tasks [201 Created, 906B, 2.3s]
+  √  status 201
+
+└ Member: dashboard (200)
+  GET http://localhost:8081/api/projects/b9cb92b0-95bc-4cc6-b5d8-6e532943b5ee/dashboard [200 OK, 1.42kB, 2.2s]
+  √  status 200
+  √  counts for every status
+  √  one overdue task
+  √  my open tasks
+
+└ Owner: dashboard (200, nothing assigned to me)
+  GET http://localhost:8081/api/projects/b9cb92b0-95bc-4cc6-b5d8-6e532943b5ee/dashboard [200 OK, 1kB, 2.3s]
+  √  status 200
+  √  no tasks of mine
+
+└ Outsider: dashboard (404)
+  GET http://localhost:8081/api/projects/b9cb92b0-95bc-4cc6-b5d8-6e532943b5ee/dashboard [404 Not Found, 609B, 1204ms]
+  √  status 404
+
+└ Owner: archive the project (200)
+  POST http://localhost:8081/api/projects/b9cb92b0-95bc-4cc6-b5d8-6e532943b5ee/archive [200 OK, 736B, 1681ms]
+  √  status 200
+
+└ Member: comment on an archived project (409)
+  POST http://localhost:8081/api/tasks/52ae2d1f-4e77-4344-8331-6bd9e0fe1227/comments [409 Conflict, 626B, 1041ms]
+  √  status 409
+  √  message
+
+└ Member: comments are still readable (200)
+  GET http://localhost:8081/api/tasks/52ae2d1f-4e77-4344-8331-6bd9e0fe1227/comments [200 OK, 883B, 1538ms]
+  √  status 200
+  √  still two comments
+
+└ Member: dashboard of the archived project (200)
+  GET http://localhost:8081/api/projects/b9cb92b0-95bc-4cc6-b5d8-6e532943b5ee/dashboard [200 OK, 1.42kB, 2.2s]
+  √  status 200
+  √  still counts
+
+┌─────────────────────────┬────────────────────┬────────────────────┐
+│                         │           executed │             failed │
+├─────────────────────────┼────────────────────┼────────────────────┤
+│              iterations │                  1 │                  0 │
+├─────────────────────────┼────────────────────┼────────────────────┤
+│                requests │                 64 │                  0 │
+├─────────────────────────┼────────────────────┼────────────────────┤
+│            test-scripts │                 64 │                  0 │
+├─────────────────────────┼────────────────────┼────────────────────┤
+│      prerequest-scripts │                  6 │                  0 │
+├─────────────────────────┼────────────────────┼────────────────────┤
+│              assertions │                123 │                  0 │
+├─────────────────────────┴────────────────────┴────────────────────┤
+│ total run duration: 1m 36.2s                                      │
+├───────────────────────────────────────────────────────────────────┤
+│ total data received: 17.34kB (approx)                             │
+├───────────────────────────────────────────────────────────────────┤
+│ average response time: 1406ms [min: 27ms, max: 4.3s, s.d.: 729ms] │
+└───────────────────────────────────────────────────────────────────┘

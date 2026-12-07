@@ -4,6 +4,7 @@ import com.taskmanager.api.exception.ApiError;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.access.AccessDeniedException;
@@ -26,6 +27,8 @@ public class JsonSecurityErrorHandler implements AuthenticationEntryPoint, Acces
 	@Override
 	public void commence(HttpServletRequest request, HttpServletResponse response,
 			AuthenticationException authException) throws IOException {
+		// RFC 6750: tell the client which scheme to use. No error details: the body is generic.
+		response.setHeader(HttpHeaders.WWW_AUTHENTICATE, "Bearer");
 		write(response, request, HttpStatus.UNAUTHORIZED, "Authentication required");
 	}
 

@@ -18,11 +18,22 @@ Java 21, Spring Boot 4.2 (Web MVC, Data JPA, Security, Validation), PostgreSQL (
 | `entity` | JPA entities (schema owned by Flyway) |
 | `dto` | Request/response records with validation |
 | `mapper` | Entity ↔ DTO mapping |
-| `security` | JWT (Phase 2), 401/403 JSON responses |
+| `security` | JWT issuing and validation, current user, 401/403 JSON responses |
 | `config` | Security filter chain, CORS, beans |
 | `exception` | `ApiError` and the global exception handler |
 
-Migrations live in `src/main/resources/db/migration` (`V1__...sql`, `V2__...sql`).
+## Database schema
+Flyway migrations in `src/main/resources/db/migration` create the schema when the app starts:
+
+| Migration | Creates |
+|---|---|
+| `V1__create_users.sql` | `users` |
+| `V2__create_projects_and_members.sql` | `projects`, `project_members` |
+| `V3__create_tasks.sql` | `tasks` |
+| `V4__create_comments.sql` | `comments` |
+| `V5__enable_row_level_security.sql` | Row-level security with no policies, which blocks Supabase's public Data API |
+
+Hibernate only validates the schema (`ddl-auto: validate`) and never changes it. Applied migrations are never edited; a change goes in a new `V<n>__...sql` file. Tables, constraints and indexes are described in [docs/design/03-erd.md](docs/design/03-erd.md).
 
 ## Configuration profiles
 | File | Used when | Database |
@@ -42,11 +53,93 @@ The local profile reads `LOCAL_DB_*` rather than `DB_*`. A machine-wide `DB_PASS
    Use `PORT=8081` if something else already uses 8080.
 3. Check it: `GET http://localhost:8080/api/health` returns `{"status":"UP",...}`. Any other `/api/**` URL returns 401 with a JSON error.
 
+## Authentication
+| Endpoint | Body | Result |
+|---|---|---|
+| `POST /api/auth/register` | `{ name, email, password }` | 201 user (no password data). 409 if the email is taken (ignoring case) |
+| `POST /api/auth/login` | `{ email, password }` | 200 `{ accessToken, tokenType: "Bearer", expiresIn, user }`. 401 "Invalid email or password" |
+| `GET /api/users/me` | – | 200 current user. Needs `Authorization: Bearer <accessToken>` |
+
+Passwords are hashed with BCrypt and must be 8–72 characters and at most 72 bytes. Tokens are HS256 JWTs signed with `JWT_SECRET` and valid for `JWT_EXPIRATION_MINUTES` (default 60). There are no refresh tokens: after expiry the user logs in again. Logout is done by the frontend dropping the token.
+
+Locally nothing needs to be set: the `local` profile has a development-only signing key (`LOCAL_JWT_SECRET` overrides it). In `prod`, `JWT_SECRET` is required, and the app won't start if it's missing, not base64, or shorter than 32 bytes:
+```
+openssl rand -base64 32
+```
+
+Try it with Postman: import `docs/postman/task-manager-api.postman_collection.json`, set `baseUrl`, and run the collection. The Auth folder registers a fresh user, logs in, and stores the token for the protected requests. The "Projects & Members" folder then adds a member and an outsider and checks every permission rule. The "Tasks" folder covers the task rules, search, filters, sorting and paging, and "Comments & Dashboard" covers comments and the dashboard.
+
+## Projects and members
+All endpoints need `Authorization: Bearer <accessToken>`. A user only sees projects they belong to.
+
+| Endpoint | Who | Result |
+|---|---|---|
+| `POST /api/projects` `{ name, description? }` | Any user | 201 project with a `Location` header. The creator becomes the owner and first member |
+| `GET /api/projects?archived=true\|false` | Any user | 200 my projects (`myRole`, `memberCount`), newest first. No filter returns both |
+| `GET /api/projects/{id}` | Member | 200 project with `owner` and `myRole` |
+| `PATCH /api/projects/{id}` `{ name?, description? }` | Owner | 200. Only the fields sent change; `"description": ""` clears it |
+| `POST /api/projects/{id}/archive` | Owner | 200 `archived: true`. 409 if it is already archived |
+| `GET /api/projects/{id}/members` | Member | 200 members, owner first |
+| `POST /api/projects/{id}/members` `{ email }` | Owner | 201 member. 404 no user with this email, 409 already a member |
+| `DELETE /api/projects/{id}/members/{userId}` | Owner | 204. Their tasks in the project become unassigned. 409 for the owner |
+
+Checks run in this order: **404** if the project doesn't exist or you aren't a member (so other people's projects stay hidden), then **409** if the request changes an archived project, then **403** if a member tries an owner-only action. Archived projects can still be read.
+
+## Tasks
+| Endpoint | Who | Result |
+|---|---|---|
+| `POST /api/projects/{id}/tasks` `{ title, description?, assigneeId?, priority?, dueDate? }` | Owner | 201 task with a `Location` header. Starts as `TODO`; priority defaults to `MEDIUM` |
+| `GET /api/projects/{id}/tasks` | Member | 200 one page of tasks (query below) |
+| `GET /api/tasks/{id}` | Member | 200 |
+| `PATCH /api/tasks/{id}` | Owner | 200. Only the fields sent change; `null` clears `description`, `assigneeId` or `dueDate` |
+| `PATCH /api/tasks/{id}/status` `{ status }` | Owner or the assignee | 200. Any status can change to any other |
+| `DELETE /api/tasks/{id}` | Owner | 204. The task's comments are deleted with it |
+
+The assignee must be a member of the project (400 otherwise). A task is `overdue` when its due date is before today (UTC) and it isn't `DONE`. Tasks follow the same 404 → 409 → 403 order as projects: an outsider gets 404 "Task not found", and tasks of an archived project are read-only.
+
+**List query:** `q` (title contains, ignoring case), `status`, `priority`, `assigneeId` (a user id or `none`), `page` (from 0), `size` (1–100, default 20), `sort` (`createdAt` or `dueDate`, then `,asc` or `,desc`; default `createdAt,desc`). Filters combine, and tasks without a due date always come last. The response is `{ content, page, size, totalElements, totalPages }`. Invalid values get a 400.
+
+## Comments and dashboard
+| Endpoint | Who | Result |
+|---|---|---|
+| `GET /api/tasks/{id}/comments` | Member | 200 comments, oldest first, each with `author` and `createdAt` |
+| `POST /api/tasks/{id}/comments` `{ body }` | Member (owner included) | 201 comment. Body trimmed, 1–2000 characters. 409 on an archived project |
+| `GET /api/projects/{id}/dashboard` | Member | 200 `{ projectId, statusCounts, overdueCount, overdueTasks, myTaskCount, myTasks }` |
+
+- `statusCounts` always has `TODO`, `IN_PROGRESS` and `DONE`, with 0 for a status that has no tasks.
+- `overdueTasks` are tasks due before today (UTC) that aren't `DONE`, oldest due date first.
+- `myTasks` are my tasks that aren't `DONE`, soonest due date first, tasks without a due date last.
+- Each list holds at most 50 tasks; `overdueCount` and `myTaskCount` are the full totals.
+- Comments can't be edited or deleted in V1, and they're deleted together with their task. An outsider gets 404, and archived projects stay readable.
+
 ## Running against Supabase
-```
-SPRING_PROFILES_ACTIVE=prod DB_URL=jdbc:postgresql://<host>:5432/postgres?sslmode=require \
-DB_USERNAME=... DB_PASSWORD=... FRONTEND_ORIGIN=https://<frontend> ./mvnw spring-boot:run
-```
+The `prod` profile connects to Supabase PostgreSQL. Flyway creates the schema (V1–V5) on the first start.
+
+1. **Create a project** at [supabase.com/dashboard](https://supabase.com/dashboard) (Free plan is enough). Save the database password; Supabase shows it only once (it can be reset later under Connect).
+2. **Find the connection details:** click **Connect** at the top of the project → **Direct** (Connection string) → **Session pooler**. Use the session pooler: it works on IPv4 networks and supports prepared statements. The transaction pooler (port 6543) does not.
+3. **Create `.env.prod`** (ignored by git) from `.env.example` and fill in:
+   ```
+   DB_URL=jdbc:postgresql://<host from "Connection parameters">:5432/postgres?sslmode=require
+   DB_USERNAME=postgres.<project-ref>
+   DB_PASSWORD=<database password>
+   FRONTEND_ORIGIN=http://localhost:5173
+   PORT=8081
+   ```
+   `DB_URL` may also be the `postgresql://...` URI that Supabase shows; the script converts it.
+4. **Start the API:**
+   ```
+   .\scripts\run-prod.ps1
+   ```
+   The script reads `.env.prod`, generates a `JWT_SECRET` for the run if none is set, builds the jar if needed and starts it with `SPRING_PROFILES_ACTIVE=prod`. It stops with a clear message if a value is missing.
+5. **Check it:** `GET http://localhost:8081/api/health`, then run the Postman collection with the `local` environment (see below).
+
+Other platforms: set the same variables (`SPRING_PROFILES_ACTIVE=prod`, `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `FRONTEND_ORIGIN`, `JWT_SECRET`) in the environment and run the jar.
+
+## Postman
+- `docs/postman/task-manager-api.postman_collection.json`: 64 requests in 5 folders (health, auth, projects and members, tasks, comments and dashboard). Run the folders in order; each run registers fresh users, so it can be repeated against the same database.
+- `docs/postman/local.postman_environment.json`: `baseUrl = http://localhost:8081`. Select it in Postman, or edit `baseUrl` for another address.
+- From the command line: `npx newman@6 run docs/postman/task-manager-api.postman_collection.json -e docs/postman/local.postman_environment.json`
+- CI runs the same collection with Newman on every push and PR (see below).
 
 ## Tests
 ```
@@ -56,7 +149,22 @@ DB_USERNAME=... DB_PASSWORD=... FRONTEND_ORIGIN=https://<frontend> ./mvnw spring
 - `JsonSecurityErrorHandlerTest`: unit test of the filter-chain 401/403 JSON bodies.
 - `GlobalExceptionHandlerTest`: one test per error type (400, 401, 403, 404, 405, 415, 409, non-standard codes, 500 without leaked details).
 - `ConfigurationProfilesTest`: checks that the base config has no connection details, that local uses only local defaults, and that prod takes everything from required variables.
-- `TaskManagerApiApplicationTests`: starts the full app on a random port against a throwaway Postgres container. It checks that the container is used and not the dev database, that Flyway ran, and real HTTP calls to the public and protected endpoints. Requires Docker and is skipped when Docker isn't running.
+- `TaskManagerApiApplicationTests`: starts the full app on a random port against a throwaway Postgres container. It checks that the container is used and not the dev database, that Flyway ran, and real HTTP calls to the public and protected endpoints.
+- `SchemaMigrationTest`: runs plain SQL against the migrated schema to check that the database itself enforces every rule: unique and normalized emails, not-blank and length limits, status/priority values and defaults, foreign keys, cascades (task → comments, project → members/tasks), blocked user deletes, indexes and row-level security.
+- `AuthServiceTest` (Mockito): registration and login rules, including the same 401 for an unknown email and a wrong password, the dummy BCrypt check and the 72-byte limit.
+- `JwtServiceTest`, `JwtConfigTest`, `CurrentUserTest`: token contents; rejection of expired, tampered, unsigned, foreign-key, wrong-issuer tokens; startup failure on a missing or short secret.
+- `AuthControllerTest`: web layer of register, login and `/users/me` (status codes, validation, JSON shape, no password data, stale tokens ignored on login).
+- `AuthFlowIntegrationTest`: the full flow over real HTTP on PostgreSQL: register, login, `/users/me`, duplicate email, BCrypt hashes in the database, and every rejected-token case.
+- `ProjectAccessTest`, `ProjectServiceTest`, `MemberServiceTest` (Mockito): the 404 → 409 → 403 order, partial updates, archiving, adding and removing members, and unassigning tasks on removal.
+- `ProjectControllerTest`, `MemberControllerTest`: web layer of the project and member endpoints (status codes, validation, `Location` header, JSON shape).
+- `ProjectFlowIntegrationTest`: owner, member and outsider over real HTTP on PostgreSQL, including the member's tasks becoming unassigned in the database.
+- `TaskServiceTest`, `TaskControllerTest`: task rules (assignee must be a member, owner-only edits, owner or assignee for the status, archived → 409), partial updates where `null` clears a field, overdue, sort parsing and every rejected query parameter.
+- `TaskFlowIntegrationTest`: owner, member and outsider over real HTTP on PostgreSQL, plus search, combined filters, sorting with tasks without a due date last, paging without overlaps, and comments deleted with their task.
+- `CommentServiceTest`, `DashboardServiceTest`, `CommentAndDashboardControllerTest`: comment rules and validation, status counts with zeros, "today" in UTC, the 50-task limit with totals.
+- `CommentDashboardIntegrationTest`: comments from owner and member oldest first, outsiders, archived projects, and dashboard numbers checked against tasks in PostgreSQL (including 60 overdue tasks: 50 listed, total 60).
+- `EntityMappingTest`: saves and reloads every entity (generated ids and timestamps, enums stored as text, date-only due dates, the composite member key, email normalization). Its startup also runs Hibernate's schema validation.
+
+The integration tests use a throwaway PostgreSQL container (Testcontainers), so they need Docker and are skipped when Docker isn't running. CI always runs them.
 
 Mockito is loaded as a JVM agent by surefire (see `pom.xml`), so tests don't print the self-attach warning.
 
@@ -79,15 +187,16 @@ Every error uses the same JSON body:
 
 ## Security notes
 - Secrets come from environment variables only. Never commit `.env`.
-- Stateless: no sessions and no CSRF tokens. JWTs are sent in the `Authorization` header (Phase 2).
+- Stateless: no sessions and no CSRF tokens. JWTs are sent in the `Authorization` header.
 - Passwords are hashed with BCrypt (`PasswordEncoder` bean).
 - CORS allows only `FRONTEND_ORIGIN`.
-- In Supabase, enable RLS with no policies on the app tables so the public Data API can't read them. The backend connects as the database owner and enforces authorization itself.
+- Supabase's public Data API can't reach the data: the `anon` and `authenticated` roles have no privileges on our tables, and RLS is enabled with no policies as a second layer (`V5`, decision D-14). The backend connects as the table owner and enforces authorization itself. Checked on the real Supabase project (see [test results](docs/test-results.md)).
+- `.env.prod` holds the Supabase password locally and is ignored by git.
 
 Latest full build and test run: [docs/test-results.md](docs/test-results.md).
 
 ## Continuous integration
-`.github/workflows/ci.yml` runs on every push and pull request to `develop` and `main`. It sets up JDK 21 (Temurin) with a Maven cache, then runs `./mvnw -B verify`, which compiles, runs every test including the Testcontainers one, and packages the jar. Surefire reports are uploaded as an artifact.
+`.github/workflows/ci.yml` runs on every push and pull request to `develop` and `main`. It sets up JDK 21 (Temurin) with a Maven cache, then runs `./mvnw -B verify`, which compiles, runs every test including the Testcontainers one, and packages the jar. Surefire reports are uploaded as an artifact. A second job, **Postman collection (Newman)**, starts the app with a fresh PostgreSQL service and runs every request in `docs/postman` with Newman; its report and the app log are uploaded as an artifact.
 
 ## Git workflow
 - `main` holds released phases. Never push or merge into it directly; the team lead merges `develop` → `main` after approval.

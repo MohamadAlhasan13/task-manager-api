@@ -40,3 +40,65 @@ jobs:
           name: surefire-reports
           path: target/surefire-reports/
           retention-days: 7
+
+  postman:
+    name: Postman collection (Newman)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Runs every request of docs/postman against the real app and a fresh PostgreSQL,
+    # so the collection stays correct and works as an end-to-end regression test.
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: taskmanager
+          POSTGRES_USER: taskmanager
+          POSTGRES_PASSWORD: taskmanager
+        ports:
+          - 5433:5432   # same as docker-compose.yml, so the default "local" profile connects
+        options: >-
+          --health-cmd "pg_isready -U taskmanager -d taskmanager"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Build the jar
+        run: ./mvnw -B -ntp -DskipTests package
+
+      - name: Start the API
+        run: |
+          PORT=8081 nohup java -jar target/task-manager-api-0.0.1-SNAPSHOT.jar > app.log 2>&1 &
+          for i in $(seq 1 60); do
+            curl -sf http://localhost:8081/api/health && exit 0
+            sleep 2
+          done
+          cat app.log
+          exit 1
+
+      - name: Run the collection
+        run: >-
+          npx --yes newman@6 run docs/postman/task-manager-api.postman_collection.json
+          -e docs/postman/local.postman_environment.json
+          --reporters cli,junit --reporter-junit-export newman-report.xml
+
+      - name: Upload Newman report and API log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: newman-report
+          path: |
+            newman-report.xml
+            app.log
+          retention-days: 7

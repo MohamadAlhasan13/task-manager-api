@@ -21,7 +21,7 @@ The full request/response examples will live in the Postman collection (`docs/po
 | 201 | Created (register, project, member, task, comment) |
 | 204 | Deleted (task, member) |
 | 400 | Validation failed (body has `fieldErrors`), malformed JSON, missing or mistyped parameter |
-| 401 | No token, invalid token, expired token, or wrong login credentials |
+| 401 | No token, invalid token, expired token, or wrong login credentials. Token errors include `WWW-Authenticate: Bearer` |
 | 403 | Logged-in member trying an action their role doesn't allow |
 | 404 | Doesn't exist **or** the user isn't a member of its project |
 | 409 | Conflict: duplicate email, already a member, owner removing self, change to an archived project |
@@ -78,7 +78,7 @@ Produced by `GlobalExceptionHandler` (MVC errors) and `JsonSecurityErrorHandler`
 ### Tasks
 | Method | Path | Who | Request | Success | Errors |
 |---|---|---|---|---|---|
-| GET | `/api/projects/{id}/tasks` | Member | Query below | **200** `Page<TaskResponse>` | 400 bad filter, 404 |
+| GET | `/api/projects/{id}/tasks` | Member | Query below | **200** `PageResponse<TaskResponse>` | 400 bad filter, 404 |
 | POST | `/api/projects/{id}/tasks` | Owner | `{ title, description?, assigneeId?, priority?, dueDate? }` | **201** `TaskResponse` (status `TODO`) | 400 (incl. assignee not a member), 403, 404, 409 archived |
 | GET | `/api/tasks/{id}` | Member | – | **200** `TaskResponse` | 404 |
 | PATCH | `/api/tasks/{id}` | Owner | any of `{ title, description, assigneeId, priority, dueDate }`; `null` clears optional fields | **200** `TaskResponse` | 400, 403, 404, 409 archived |
@@ -92,9 +92,10 @@ Produced by `GlobalExceptionHandler` (MVC errors) and `JsonSecurityErrorHandler`
 | `status` | `status=TODO` | Filter by status |
 | `priority` | `priority=HIGH` | Filter by priority |
 | `assigneeId` | `assigneeId=<uuid>` or `assigneeId=none` | Filter by assignee, or unassigned |
-| `page`, `size` | `page=0&size=20` | Pagination |
+| `page`, `size` | `page=0&size=20` | Pagination (page from 0, size 1–100, default 20) |
 | `sort` | `sort=dueDate,asc` | `createdAt` or `dueDate`, `asc`/`desc`; tasks without due date last |
 
+`PageResponse<T>` = `{ content: T[], page, size, totalElements, totalPages }`
 `TaskResponse` = `{ id, projectId, title, description, status, priority, dueDate, assignee: UserSummary | null, overdue: boolean, createdAt, updatedAt }`
 
 ### Comments
@@ -114,8 +115,10 @@ Produced by `GlobalExceptionHandler` (MVC errors) and `JsonSecurityErrorHandler`
 {
   "projectId": "7c0...",
   "statusCounts": { "TODO": 4, "IN_PROGRESS": 2, "DONE": 7 },
-  "overdueTasks": [ /* TaskResponse, due date before today (UTC) and not DONE */ ],
-  "myTasks": [ /* TaskResponse assigned to the current user, not DONE */ ]
+  "overdueCount": 3,
+  "overdueTasks": [ /* TaskResponse, due date before today (UTC) and not DONE; oldest due date first; at most 50 */ ],
+  "myTaskCount": 2,
+  "myTasks": [ /* TaskResponse assigned to the current user, not DONE; soonest due date first, no due date last; at most 50 */ ]
 }
 ```
 

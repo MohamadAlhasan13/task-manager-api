@@ -99,7 +99,10 @@ Checks happen in the **service layer** on every request, in this order:
 Supabase Row Level Security is **not** used for this authorization (spec: don't rely on RLS alone). RLS is enabled with no policies only to block Supabase's public Data API.
 
 ## Authentication
-- `POST /api/auth/login` checks the BCrypt hash and returns a signed JWT (HS256, secret from `JWT_SECRET`, 60-minute expiry, subject = user id).
+- `POST /api/auth/login` checks the BCrypt hash and returns a signed JWT (HS256, secret from `JWT_SECRET`, 60-minute expiry, subject = user id, issuer `task-manager-api`). The token carries no other personal data.
+- Validation uses Spring Security's OAuth2 resource-server support (Nimbus), not a hand-written filter: signature, algorithm (HS256 only), issuer, `exp` and `sub` are checked on every request. Any failure is a JSON 401 with `WWW-Authenticate: Bearer`.
+- An unknown email and a wrong password get the same 401 ("Invalid email or password"), and both run one BCrypt check, so neither the message nor the response time reveals which emails are registered.
+- The Bearer header is ignored on `/api/auth/**`, so a stale token left in the browser can't turn a valid login into a 401.
 - The frontend keeps the token in memory only: React context for the UI, plus `api/tokenStore` for the API client, which `signIn`/`signOut` update synchronously. Every request sends `Authorization: Bearer <token>`.
 - No refresh token in V1: when the token expires or the page reloads, the user logs in again.
 - The backend is stateless: no sessions, no CSRF tokens (no cookies are used).
@@ -129,7 +132,9 @@ The API has two Spring profiles. `local` is the default and uses the docker-comp
 | `LOCAL_DB_URL`, `LOCAL_DB_USERNAME`, `LOCAL_DB_PASSWORD` | API | local (optional) | default `jdbc:postgresql://localhost:5433/taskmanager`, `taskmanager`/`taskmanager` |
 | `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | API | prod (**required**) | Supabase JDBC connection |
 | `DB_POOL_SIZE` | API | prod (optional) | `5` |
-| `JWT_SECRET`, `JWT_EXPIRATION_MINUTES` | API | all (Phase 2) | 32+ random bytes; 60 |
+| `JWT_SECRET` | API | prod (**required**) | base64 of 32+ random bytes (`openssl rand -base64 32`); startup fails if missing or too short |
+| `LOCAL_JWT_SECRET` | API | local (optional) | a development-only default is built in |
+| `JWT_EXPIRATION_MINUTES` | API | all (optional) | `60` |
 | `FRONTEND_ORIGIN` | API (CORS) | local optional, prod **required** | `http://localhost:5173` |
 | `PORT` | API | all | `8080` |
 | `VITE_API_URL` | Frontend | - | `http://localhost:8080` |
