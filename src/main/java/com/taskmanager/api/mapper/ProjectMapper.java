@@ -15,7 +15,8 @@ public class ProjectMapper {
 
 	public ProjectResponse toResponse(Project project, ProjectRole myRole) {
 		return new ProjectResponse(project.getId(), project.getName(), project.getDescription(), project.isArchived(),
-				toSummary(project.getOwner()), myRole, project.getCreatedAt(), project.getUpdatedAt());
+				toSummary(project.getOwner()), myRole, project.getCreatedAt(), project.getUpdatedAt(),
+				project.getVersion());
 	}
 
 	public ProjectSummary toSummary(ProjectListRow row, UUID currentUserId) {

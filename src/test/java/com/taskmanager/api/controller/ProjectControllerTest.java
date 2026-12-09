@@ -52,7 +52,7 @@ class ProjectControllerTest {
 
 	private static final ProjectResponse PROJECT = new ProjectResponse(PROJECT_ID, "Website", "Redesign", false,
 			new UserSummary(ME, "Alice", "alice@example.com"), ProjectRole.OWNER,
-			Instant.parse("2026-12-06T10:00:00Z"), Instant.parse("2026-12-06T11:00:00Z"));
+			Instant.parse("2026-12-06T10:00:00Z"), Instant.parse("2026-12-06T11:00:00Z"), 3);
 
 	@Autowired
 	private MockMvc mockMvc;
@@ -108,6 +108,7 @@ class ProjectControllerTest {
 				.andExpect(jsonPath("$.owner.email").value("alice@example.com"))
 				.andExpect(jsonPath("$.owner.passwordHash").doesNotExist())
 				.andExpect(jsonPath("$.myRole").value("OWNER"))
+				.andExpect(jsonPath("$.version").value(3))
 				.andExpect(jsonPath("$.createdAt").value("2026-12-06T10:00:00Z"));
 
 		ArgumentCaptor<CreateProjectRequest> request = ArgumentCaptor.forClass(CreateProjectRequest.class);

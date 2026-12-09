@@ -11,6 +11,7 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import java.time.Instant;
 import java.util.UUID;
 import org.hibernate.Hibernate;
@@ -42,6 +43,11 @@ public class Project {
 
 	@Column(name = "updated_at", nullable = false)
 	private Instant updatedAt;
+
+	/** Optimistic locking (D-43): Hibernate increases it on every update and refuses stale writes. */
+	@Version
+	@Column(nullable = false)
+	private long version;
 
 	protected Project() {
 	}
@@ -120,6 +126,10 @@ public class Project {
 	@Override
 	public String toString() {
 		return "Project[id=" + id + "]";
+	}
+
+	public long getVersion() {
+		return version;
 	}
 
 }

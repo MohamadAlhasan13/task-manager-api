@@ -227,4 +227,45 @@ class TaskServiceTest {
 		}
 	}
 
+	@Test
+	void aStaleVersionIs409AndChangesNothing() {
+		ReflectionTestUtils.setField(task, "version", 4L);
+		task.setAssignee(bob);
+		UpdateTaskRequest edit = new UpdateTaskRequest();
+		edit.setTitle("Someone else's old view");
+		edit.setVersion(3L);
+
+		assertThatThrownBy(() -> service.update(taskId, owner.getId(), edit))
+				.isInstanceOf(ConflictException.class).hasMessage(conflict(TaskService.TASK_CHANGED));
+		assertThatThrownBy(() -> service.changeStatus(taskId, bob.getId(), TaskStatus.DONE, 3L))
+				.isInstanceOf(ConflictException.class).hasMessage(conflict(TaskService.TASK_CHANGED));
+		assertThat(task.getTitle()).isEqualTo("Write docs");
+		assertThat(task.getStatus()).isEqualTo(TaskStatus.TODO);
+	}
+
+	@Test
+	void theCurrentVersionOrNoVersionIsAccepted() {
+		ReflectionTestUtils.setField(task, "version", 4L);
+		UpdateTaskRequest edit = new UpdateTaskRequest();
+		edit.setTitle("Current view");
+		edit.setVersion(4L);
+
+		assertThat(service.update(taskId, owner.getId(), edit).title()).isEqualTo("Current view");
+		assertThat(service.changeStatus(taskId, owner.getId(), TaskStatus.DONE, 4L).status()).isEqualTo(TaskStatus.DONE);
+		assertThat(service.changeStatus(taskId, owner.getId(), TaskStatus.TODO, null).status()).isEqualTo(TaskStatus.TODO);
+	}
+
+	@Test
+	void accessRulesComeBeforeTheVersionCheck() {
+		ReflectionTestUtils.setField(task, "version", 4L);
+		UpdateTaskRequest edit = new UpdateTaskRequest();
+		edit.setVersion(3L);
+		// A member who may not edit learns nothing about the version.
+		assertThatThrownBy(() -> service.update(taskId, bob.getId(), edit)).isInstanceOf(ForbiddenException.class);
+	}
+
+	private static String conflict(String message) {
+		return "409 CONFLICT \"" + message + "\"";
+	}
+
 }

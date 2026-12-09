@@ -23,7 +23,7 @@ public class TaskMapper {
 		return new TaskResponse(task.getId(), task.getProject().getId(), task.getTitle(), task.getDescription(),
 				task.getStatus(), task.getPriority(), task.getDueDate(),
 				task.getAssignee() == null ? null : projectMapper.toSummary(task.getAssignee()), isOverdue(task),
-				task.getCreatedAt(), task.getUpdatedAt());
+				task.getCreatedAt(), task.getUpdatedAt(), task.getVersion());
 	}
 
 	/** Due date before today in UTC (the clock is UTC) and not DONE (spec FR-11). */
