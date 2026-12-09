@@ -166,6 +166,11 @@ Other platforms: set the same variables (`SPRING_PROFILES_ACTIVE=prod`, `DB_URL`
 
 The integration tests use a throwaway PostgreSQL container (Testcontainers), so they need Docker and are skipped when Docker isn't running. CI always runs them.
 
+**Test and production databases are kept apart** (decision D-40):
+- Surefire removes `SPRING_PROFILES_ACTIVE`, `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` and `JWT_SECRET` from the test JVM, so production settings in your shell are never seen by the tests.
+- `TestDatabaseGuard` (registered for every Spring test in `src/test/resources/META-INF/spring.factories`) stops a test context that has the `prod` profile or a DataSource on any host other than this machine. `TestDatabaseGuardTest` checks that a Supabase URL is refused.
+- Every integration test gets its own throwaway Testcontainers database, separate from the docker-compose dev database (port 5433) and from Supabase. CI has no Supabase credentials at all.
+
 Mockito is loaded as a JVM agent by surefire (see `pom.xml`), so tests don't print the self-attach warning.
 
 ## Error format
@@ -192,6 +197,7 @@ Every error uses the same JSON body:
 - CORS allows only `FRONTEND_ORIGIN`.
 - Supabase's public Data API can't reach the data: the `anon` and `authenticated` roles have no privileges on our tables, and RLS is enabled with no policies as a second layer (`V5`, decision D-14). The backend connects as the table owner and enforces authorization itself. Checked on the real Supabase project (see [test results](docs/test-results.md)).
 - `.env.prod` holds the Supabase password locally and is ignored by git.
+- Tests can't touch the production database (see [Tests](#tests), D-40).
 
 Latest full build and test run: [docs/test-results.md](docs/test-results.md).
 
