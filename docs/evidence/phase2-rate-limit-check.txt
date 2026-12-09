@@ -1,0 +1,20 @@
+Rate limit and security header check, 2026-12-09
+App: local profile (docker-compose PostgreSQL), jar from this branch, port 8081, default limits (20 auth / 300 api per minute)
+
+1) Newman, full collection right after start (10 auth requests among 64):
+   requests 64, failed 0; assertions 123, failed 0
+
+2) 25 wrong-password logins from the same IP in the same minute (the minute already had Newman's 10):
+   401 401 401 401 401 401 401 401 401 401 429 429 429 429 429 429 429 429 429 429 429 429 429 429 429
+
+3) Response once over the limit:
+   HTTP/1.1 429
+   X-RateLimit-Limit: 20
+   X-RateLimit-Remaining: 0
+   Retry-After: 9
+   {"status":429,"error":"Too Many Requests","message":"Too many requests, please try again later","path":"/api/auth/login"}
+
+4) The app log contains no passwords, secrets or tokens (grep for password|secret|eyJ: 0 matches).
+
+Automated tests: ./mvnw verify, 203 tests, 0 failures.
+Mutation checks: never rejecting -> 5 of 10 rate-limit tests fail; running the filter after Spring Security -> RateLimitWebTest fails.
