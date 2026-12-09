@@ -45,8 +45,10 @@ jobs:
     name: Postman collection (Newman)
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    # Runs every request of docs/postman against the real app and a fresh PostgreSQL,
-    # so the collection stays correct and works as an end-to-end regression test.
+    # Runs every request of docs/postman against the real app and a throwaway PostgreSQL
+    # service container on the runner (profile "local"), so the collection stays correct and
+    # works as an end-to-end regression test. It never connects to Supabase: no Supabase
+    # credentials are stored in the repository or in GitHub secrets.
     services:
       postgres:
         image: postgres:17-alpine
