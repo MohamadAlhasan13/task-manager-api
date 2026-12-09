@@ -42,7 +42,7 @@ jobs:
           retention-days: 7
 
   postman:
-    name: Postman collection (Newman, local PostgreSQL)
+    name: Postman collection (Newman)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     # Runs every request of docs/postman against the real app and a throwaway PostgreSQL

@@ -38,7 +38,7 @@ Supabase project `task-manager` (Free plan, region ap-southeast-1), connected th
 Newman run of the full collection (`docs/postman/task-manager-api.postman_collection.json`, 64 requests, 5 folders) with `docs/postman/local.postman_environment.json`, against the API running on Supabase: **123 assertions passed, 0 failed**. Average response time 1.4 s because the database is in Singapore (decision D-38). Full output: [evidence/phase2-supabase-newman-run.txt](evidence/phase2-supabase-newman-run.txt).
 
 ## CI
-New job **Postman collection (Newman, local PostgreSQL)**: builds the jar, starts it with the `local` profile against a throwaway PostgreSQL 17 service container on the runner, and runs the whole collection with Newman. It does **not** use Supabase; the Supabase run above was a one-off manual check. Locally the same command passed 123/123 against Docker PostgreSQL.
+New job **Postman collection (Newman)**: builds the jar, starts it with the `local` profile against a throwaway PostgreSQL 17 service container on the runner, and runs the whole collection with Newman. It does **not** use Supabase; the Supabase run above was a one-off manual check. Locally the same command passed 123/123 against Docker PostgreSQL.
 
 # Phase 2: comments and dashboard (`feature/comments-dashboard`)
 
