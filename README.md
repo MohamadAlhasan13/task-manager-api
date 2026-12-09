@@ -4,7 +4,14 @@
 
 Spring Boot REST API for the Task Management System training project.
 
-**Status:** Phase 1 starter. It has the project structure, security setup, error format and a health endpoint. There are no business features yet.
+**Status:** Phase 2 (backend) is complete and approved. The API covers every V1 requirement: registration and login with JWT, projects and members, tasks with status, priority, search and paging, comments and a project dashboard. It runs on Supabase PostgreSQL in the `prod` profile.
+
+| Phase | Status |
+|---|---|
+| 1. Planning (design documents, starter projects) | ✅ Approved |
+| 2. Backend (migrations, Supabase, auth, authorization, project and task APIs, Postman) | ✅ Approved |
+| 3. Frontend (screens built against this API contract) | Next |
+| 4. Integration · 5. Quality · 6. Delivery · 7. AI | Planned |
 
 ## Stack
 Java 21, Spring Boot 4.2 (Web MVC, Data JPA, Security, Validation), PostgreSQL (Supabase), Flyway, JUnit 5, Mockito, Testcontainers.
@@ -139,7 +146,7 @@ Other platforms: set the same variables (`SPRING_PROFILES_ACTIVE=prod`, `DB_URL`
 - `docs/postman/task-manager-api.postman_collection.json`: 64 requests in 5 folders (health, auth, projects and members, tasks, comments and dashboard). Run the folders in order; each run registers fresh users, so it can be repeated against the same database.
 - `docs/postman/local.postman_environment.json`: `baseUrl = http://localhost:8081`. Select it in Postman, or edit `baseUrl` for another address.
 - From the command line: `npx newman@6 run docs/postman/task-manager-api.postman_collection.json -e docs/postman/local.postman_environment.json`
-- CI runs the same collection with Newman on every push and PR (see below).
+- CI runs the same collection with Newman on every push and PR, against a **throwaway local PostgreSQL** service container on the CI runner, **not Supabase** (see below). The Supabase run in the test results was a one-off manual check.
 
 ## Tests
 ```
@@ -196,8 +203,9 @@ Every error uses the same JSON body:
 Latest full build and test run: [docs/test-results.md](docs/test-results.md).
 
 ## Continuous integration
-`.github/workflows/ci.yml` runs on every push and pull request to `develop` and `main`. It sets up JDK 21 (Temurin) with a Maven cache, then runs `./mvnw -B verify`, which compiles, runs every test including the Testcontainers one, and packages the jar. Surefire reports are uploaded as an artifact. A second job, **Postman collection (Newman)**, starts the app with a fresh PostgreSQL service and runs every request in `docs/postman` with Newman; its report and the app log are uploaded as an artifact.
+`.github/workflows/ci.yml` runs on every push and pull request to `develop` and `main`. It sets up JDK 21 (Temurin) with a Maven cache, then runs `./mvnw -B verify`, which compiles, runs every test including the Testcontainers one, and packages the jar. Surefire reports are uploaded as an artifact. A second job, **Postman collection (Newman)**, starts the app with the default `local` profile against a fresh PostgreSQL 17 service container on the CI runner and runs every request in `docs/postman` with Newman; its report and the app log are uploaded as an artifact. **CI never connects to Supabase:** no Supabase credentials exist in the repository or in GitHub secrets, and both jobs use throwaway databases that are deleted when the run ends.
 
 ## Git workflow
 - `main` holds released phases. Never push or merge into it directly; the team lead merges `develop` → `main` after approval.
+- Branch protection (enabled 2026-12-09, team lead review): `main` and `develop` accept changes only through pull requests with green CI. `main` also needs one approving review. Force-pushes and branch deletion are blocked, and the rules apply to admins too.
 - `develop` is the integration branch. Every feature or fix gets its own branch from `develop` (`feature/...`, `fix/...`, `test/...`, `ci/...`), and a PR back into `develop` after review and a green CI run.
