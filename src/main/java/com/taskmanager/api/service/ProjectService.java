@@ -9,6 +9,7 @@ import com.taskmanager.api.dto.UpdateProjectRequest;
 import com.taskmanager.api.entity.Project;
 import com.taskmanager.api.entity.ProjectMember;
 import com.taskmanager.api.entity.User;
+import com.taskmanager.api.exception.ConflictException;
 import com.taskmanager.api.exception.UnauthorizedException;
 import com.taskmanager.api.mapper.ProjectMapper;
 import com.taskmanager.api.repository.ProjectMemberRepository;
@@ -24,6 +25,8 @@ import org.springframework.transaction.annotation.Transactional;
 public class ProjectService {
 
 	static final String ALREADY_ARCHIVED = "Project is already archived";
+
+	static final String PROJECT_CHANGED = "This project was changed by someone else. Reload it and try again.";
 
 	private final ProjectRepository projects;
 
@@ -74,6 +77,9 @@ public class ProjectService {
 	public ProjectResponse update(UUID projectId, UUID userId, UpdateProjectRequest request) {
 		ProjectAccess.Access a = access.requireOwnerToChange(projectId, userId);
 		Project project = a.project();
+		if (request.version() != null && request.version() != project.getVersion()) {
+			throw new ConflictException(PROJECT_CHANGED); // optimistic locking, D-43
+		}
 		if (request.name() != null) {
 			project.setName(request.name());
 		}

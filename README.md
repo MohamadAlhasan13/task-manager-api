@@ -99,10 +99,12 @@ Checks run in this order: **404** if the project doesn't exist or you aren't a m
 | `GET /api/projects/{id}/tasks` | Member | 200 one page of tasks (query below) |
 | `GET /api/tasks/{id}` | Member | 200 |
 | `PATCH /api/tasks/{id}` | Owner | 200. Only the fields sent change; `null` clears `description`, `assigneeId` or `dueDate` |
-| `PATCH /api/tasks/{id}/status` `{ status }` | Owner or the assignee | 200. Any status can change to any other |
+| `PATCH /api/tasks/{id}/status` `{ status, version? }` | Owner or the assignee | 200. Any status can change to any other |
 | `DELETE /api/tasks/{id}` | Owner | 204. The task's comments are deleted with it |
 
 The assignee must be a member of the project (400 otherwise). A task is `overdue` when its due date is before today (UTC) and it isn't `DONE`. Tasks follow the same 404 → 409 → 403 order as projects: an outsider gets 404 "Task not found", and tasks of an archived project are read-only.
+
+**Concurrent edits (optimistic locking, D-43):** tasks and projects return a `version` that goes up on every change. Send it back as `version` in `PATCH /api/tasks/{id}`, `PATCH /api/tasks/{id}/status` or `PATCH /api/projects/{id}`. If someone else changed the item since you loaded it, you get **409** "This task was changed by someone else. Reload it and try again." and nothing is overwritten. Without `version` the request still works. Hibernate's `@Version` check also stops two overlapping requests from overwriting each other, and removing a member increases the version of the tasks that get unassigned. Background: [optimistic locking evaluation](docs/design/09-optimistic-locking.md).
 
 **List query:** `q` (title contains, ignoring case), `status`, `priority`, `assigneeId` (a user id or `none`), `page` (from 0), `size` (1–100, default 20), `sort` (`createdAt` or `dueDate`, then `,asc` or `,desc`; default `createdAt,desc`). Filters combine, and tasks without a due date always come last. The response is `{ content, page, size, totalElements, totalPages }`. Invalid values get a 400.
 
@@ -169,6 +171,7 @@ Other platforms: set the same variables (`SPRING_PROFILES_ACTIVE=prod`, `DB_URL`
 - `TaskFlowIntegrationTest`: owner, member and outsider over real HTTP on PostgreSQL, plus search, combined filters, sorting with tasks without a due date last, paging without overlaps, and comments deleted with their task.
 - `CommentServiceTest`, `DashboardServiceTest`, `CommentAndDashboardControllerTest`: comment rules and validation, status counts with zeros, "today" in UTC, the 50-task limit with totals.
 - `CommentDashboardIntegrationTest`: comments from owner and member oldest first, outsiders, archived projects, and dashboard numbers checked against tasks in PostgreSQL (including 60 overdue tasks: 50 listed, total 60).
+- `OptimisticLockingIntegrationTest`: a stale screen gets 409 and the newer change is kept, requests without `version` still work, removing a member increases the version, stale project edits, and two overlapping transactions on the same task (the second fails instead of overwriting).
 - `EntityMappingTest`: saves and reloads every entity (generated ids and timestamps, enums stored as text, date-only due dates, the composite member key, email normalization). Its startup also runs Hibernate's schema validation.
 
 The integration tests use a throwaway PostgreSQL container (Testcontainers), so they need Docker and are skipped when Docker isn't running. CI always runs them.
@@ -195,6 +198,7 @@ Every error uses the same JSON body:
 | 404 | Unknown route or `ResponseStatusException(NOT_FOUND)` |
 | 405 / 415 | Wrong HTTP method (with an `Allow` header) / unsupported `Content-Type` |
 | 409 etc. | Any `ResponseStatusException` keeps its status and reason |
+| 409 | Also: a stale `version` or two overlapping changes to the same task or project (D-43) |
 | 429 | Rate limit exceeded (`RateLimitFilter`), with a `Retry-After` header |
 | 500 | Unexpected errors only. The client sees `"Unexpected error"` and the details go to the log |
 

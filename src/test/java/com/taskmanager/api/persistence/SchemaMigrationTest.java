@@ -84,11 +84,24 @@ class SchemaMigrationTest {
 	// ---- migrations ----
 
 	@Test
-	void allFiveMigrationsAreApplied() {
+	void allSixMigrationsAreApplied() {
 		List<String> versions = jdbc.queryForList(
 				"SELECT version FROM flyway_schema_history WHERE success ORDER BY installed_rank", String.class);
 
-		assertThat(versions).containsExactly("1", "2", "3", "4", "5");
+		assertThat(versions).containsExactly("1", "2", "3", "4", "5", "6");
+	}
+
+	@Test
+	void projectsAndTasksStartAtVersionZeroAndRejectNegativeVersions() {
+		UUID projectId = project(user("owner@example.com"));
+		UUID taskId = task(projectId);
+
+		assertThat(jdbc.queryForObject("SELECT version FROM projects WHERE id = ?", Long.class, projectId)).isZero();
+		assertThat(jdbc.queryForObject("SELECT version FROM tasks WHERE id = ?", Long.class, taskId)).isZero();
+		assertRejectedBy("ck_projects_version_not_negative",
+				() -> jdbc.update("UPDATE projects SET version = -1 WHERE id = ?", projectId));
+		assertRejectedBy("ck_tasks_version_not_negative",
+				() -> jdbc.update("UPDATE tasks SET version = -1 WHERE id = ?", taskId));
 	}
 
 	// ---- users ----

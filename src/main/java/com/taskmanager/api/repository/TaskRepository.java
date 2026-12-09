@@ -60,7 +60,7 @@ public interface TaskRepository extends JpaRepository<Task, UUID>, JpaSpecificat
 	 */
 	@Modifying(flushAutomatically = true, clearAutomatically = true)
 	@Query("""
-			update Task t set t.assignee = null, t.updatedAt = :now
+			update Task t set t.assignee = null, t.updatedAt = :now, t.version = t.version + 1
 			where t.project.id = :projectId and t.assignee.id = :userId
 			""")
 	int unassignAllInProject(UUID projectId, UUID userId, Instant now);

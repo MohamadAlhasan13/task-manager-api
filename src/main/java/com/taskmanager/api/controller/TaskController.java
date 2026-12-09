@@ -78,7 +78,7 @@ public class TaskController {
 
 	@PatchMapping("/api/tasks/{id}/status")
 	public TaskResponse changeStatus(@PathVariable UUID id, @Valid @RequestBody UpdateTaskStatusRequest request) {
-		return taskService.changeStatus(id, currentUser.id(), request.status());
+		return taskService.changeStatus(id, currentUser.id(), request.status(), request.version());
 	}
 
 	@DeleteMapping("/api/tasks/{id}")

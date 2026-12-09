@@ -2,6 +2,26 @@
 
 Newest first. Each Phase 2 branch adds its results here.
 
+# Team lead review follow-ups (after Phase 2 approval)
+
+Date: 2026-12-09. Each item on its own branch from `develop`, merged through a PR with green CI.
+
+| Review item | Branch / PR | Tests | Evidence |
+|---|---|---|---|
+| README still said Phase 1; CI Postman runs use local PostgreSQL | `docs/readme-phase2-status` (#17) | docs only | – |
+| Test database isolated from production | `test/isolate-test-database` (#18) | 192 total, guard test 4 | The guard stops a test that has the `prod` profile |
+| Rate limiting and production security | `feature/rate-limiting-security` (#19) | 203 total | `docs/evidence/phase2-rate-limit-check.txt` (Newman 123/123, 429 from the 21st login) |
+| Optimistic locking evaluation | `docs/optimistic-locking-evaluation` (#20) | docs only | `docs/design/09-optimistic-locking.md` |
+| Optimistic locking implemented | `feature/optimistic-locking` | **215 total, 0 failures, 0 skipped** | `docs/evidence/phase2-optimistic-locking-newman.txt` (Newman 74 requests, 145/145) |
+
+**Optimistic locking checks:**
+- New: `OptimisticLockingIntegrationTest` (5), plus version tests in `TaskServiceTest` (3), `ProjectServiceTest` (1), `TaskControllerTest` (1), `GlobalExceptionHandlerTest` (1) and `SchemaMigrationTest` (1).
+- Mutation checks:
+  - Without `@Version` on `Task`: 3 integration tests fail.
+  - Ignoring the client's `version`: 3 tests fail.
+  - The member-removal query no longer increasing `version`: 1 test fails.
+- V6 was applied in place to the existing local database (V5 → V6) without problems.
+
 # Phase 2 summary (backend)
 
 All Phase 2 branches were developed from `develop` and merged through reviewed PRs with green CI:

@@ -1,7 +1,7 @@
 # Optimistic locking: research and evaluation
 
 Team lead review (Phase 2): "Research and evaluate optimistic locking to handle concurrent updates."
-Status: **evaluation only, nothing implemented yet.** The recommendation at the end needs the team lead's decision.
+Status: **implemented** on 2026-12-09 as recommended in section 5 (decision D-43). Sections 1–4 are the original evaluation.
 
 ## 1. The problem in this API today
 
@@ -73,7 +73,7 @@ Use **optimistic locking with a `version` field** on tasks and projects, as desc
 
 **When:** before the Phase 3 frontend is built, because the frontend is built against the API contract and `version` is part of that contract. Adding it later would mean changing the screens again in Phase 4.
 
-Waiting for the team lead's decision: implement now (before Phase 3), or keep it as an evaluation for a later phase.
+**Done** (D-43), before Phase 3. One addition to section 3: removing a member unassigns their tasks with a bulk JPQL update, which skips `@Version`, so that query increases `version` itself; otherwise a screen loaded before the removal could put the old assignee back.
 
 ## References
 - Jakarta Persistence 3.2 specification, section 3.4 "Optimistic Locking and Concurrency" (`@Version`).

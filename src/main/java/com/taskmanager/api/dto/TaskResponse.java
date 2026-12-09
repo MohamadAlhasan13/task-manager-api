@@ -8,9 +8,10 @@ import java.util.UUID;
 
 /**
  * A task. {@code assignee} is null when unassigned. {@code overdue} is true when the due date is
- * before today (UTC) and the status isn't DONE.
+ * before today (UTC) and the status isn't DONE. {@code version} goes up on every change; send it back
+ * in {@code PATCH} requests to detect conflicts (D-43).
  */
 public record TaskResponse(UUID id, UUID projectId, String title, String description, TaskStatus status,
 		TaskPriority priority, LocalDate dueDate, UserSummary assignee, boolean overdue, Instant createdAt,
-		Instant updatedAt) {
+		Instant updatedAt, long version) {
 }
