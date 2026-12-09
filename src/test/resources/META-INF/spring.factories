@@ -1,0 +1,3 @@
+# Applied to every Spring test context: refuses the prod profile and non-local databases (D-40).
+org.springframework.test.context.ContextCustomizerFactory=\
+com.taskmanager.api.support.TestDatabaseGuard
