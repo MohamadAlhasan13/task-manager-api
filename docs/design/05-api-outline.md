@@ -27,6 +27,7 @@ The full request/response examples will live in the Postman collection (`docs/po
 | 409 | Conflict: duplicate email, already a member, owner removing self, change to an archived project |
 | 405 | HTTP method not supported by the endpoint (`Allow` header lists the valid ones) |
 | 415 | Request body isn't `application/json` |
+| 429 | Too many requests from one client IP (rate limit, D-41). Has a `Retry-After` header in seconds |
 | 500 | Unexpected server error only. Message is always `"Unexpected error"`; details go to the server log |
 
 ## Error body (all errors)
