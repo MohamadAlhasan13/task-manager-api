@@ -13,7 +13,7 @@ All Phase 2 branches were developed from `develop` and merged through reviewed P
 | Authorization + projects and members (FR-04, FR-05) | `feature/projects` (#11) | `/api/projects`, `/api/projects/{id}/members`; 404 → 409 → 403 | 37 new | Postman 68/68 |
 | Tasks, status, priority, search (FR-06–09) | `feature/tasks` (#12) | `/api/projects/{id}/tasks`, `/api/tasks/{id}`, `/status` | 31 new | Postman 99/99 |
 | Comments and dashboard (FR-10, FR-11) | `feature/comments-dashboard` (#13) | `/api/tasks/{id}/comments`, `/api/projects/{id}/dashboard` | 19 new | Postman 123/123 |
-| Supabase connection + Postman verification | `feature/supabase-postman` | `prod` profile on Supabase, `run-prod.ps1`, Newman in CI | 188 total + Newman job | Newman 123/123 on Supabase |
+| Supabase connection + Postman verification | `feature/supabase-postman` | `prod` profile on Supabase, `run-prod.ps1`, Newman in CI (local PostgreSQL) | 188 total + Newman job | Newman 123/123, once manually on Supabase and on every CI run on local PostgreSQL |
 
 # Phase 2: Supabase connection and Postman (`feature/supabase-postman`)
 
@@ -38,7 +38,7 @@ Supabase project `task-manager` (Free plan, region ap-southeast-1), connected th
 Newman run of the full collection (`docs/postman/task-manager-api.postman_collection.json`, 64 requests, 5 folders) with `docs/postman/local.postman_environment.json`, against the API running on Supabase: **123 assertions passed, 0 failed**. Average response time 1.4 s because the database is in Singapore (decision D-38). Full output: [evidence/phase2-supabase-newman-run.txt](evidence/phase2-supabase-newman-run.txt).
 
 ## CI
-New job **Postman collection (Newman)**: builds the jar, starts it with a PostgreSQL 17 service container and runs the whole collection with Newman. Locally the same command passed 123/123 against Docker PostgreSQL.
+New job **Postman collection (Newman, local PostgreSQL)**: builds the jar, starts it with the `local` profile against a throwaway PostgreSQL 17 service container on the runner, and runs the whole collection with Newman. It does **not** use Supabase; the Supabase run above was a one-off manual check. Locally the same command passed 123/123 against Docker PostgreSQL.
 
 # Phase 2: comments and dashboard (`feature/comments-dashboard`)
 
