@@ -4,7 +4,14 @@
 
 Spring Boot REST API for the Task Management System training project.
 
-**Status:** Phase 1 starter. It has the project structure, security setup, error format and a health endpoint. There are no business features yet.
+**Status:** Phase 2 (backend) is complete and approved. The API covers every V1 requirement: registration and login with JWT, projects and members, tasks with status, priority, search and paging, comments and a project dashboard. It runs on Supabase PostgreSQL in the `prod` profile.
+
+| Phase | Status |
+|---|---|
+| 1. Planning (design documents, starter projects) | ✅ Approved |
+| 2. Backend (migrations, Supabase, auth, authorization, project and task APIs, Postman) | ✅ Approved |
+| 3. Frontend (screens built against this API contract) | Next |
+| 4. Integration · 5. Quality · 6. Delivery · 7. AI | Planned |
 
 ## Stack
 Java 21, Spring Boot 4.2 (Web MVC, Data JPA, Security, Validation), PostgreSQL (Supabase), Flyway, JUnit 5, Mockito, Testcontainers.
@@ -92,10 +99,12 @@ Checks run in this order: **404** if the project doesn't exist or you aren't a m
 | `GET /api/projects/{id}/tasks` | Member | 200 one page of tasks (query below) |
 | `GET /api/tasks/{id}` | Member | 200 |
 | `PATCH /api/tasks/{id}` | Owner | 200. Only the fields sent change; `null` clears `description`, `assigneeId` or `dueDate` |
-| `PATCH /api/tasks/{id}/status` `{ status }` | Owner or the assignee | 200. Any status can change to any other |
+| `PATCH /api/tasks/{id}/status` `{ status, version? }` | Owner or the assignee | 200. Any status can change to any other |
 | `DELETE /api/tasks/{id}` | Owner | 204. The task's comments are deleted with it |
 
 The assignee must be a member of the project (400 otherwise). A task is `overdue` when its due date is before today (UTC) and it isn't `DONE`. Tasks follow the same 404 → 409 → 403 order as projects: an outsider gets 404 "Task not found", and tasks of an archived project are read-only.
+
+**Concurrent edits (optimistic locking, D-43):** tasks and projects return a `version` that goes up on every change. Send it back as `version` in `PATCH /api/tasks/{id}`, `PATCH /api/tasks/{id}/status` or `PATCH /api/projects/{id}`. If someone else changed the item since you loaded it, you get **409** "This task was changed by someone else. Reload it and try again." and nothing is overwritten. Without `version` the request still works. Hibernate's `@Version` check also stops two overlapping requests from overwriting each other, and removing a member increases the version of the tasks that get unassigned. Background: [optimistic locking evaluation](docs/design/09-optimistic-locking.md).
 
 **List query:** `q` (title contains, ignoring case), `status`, `priority`, `assigneeId` (a user id or `none`), `page` (from 0), `size` (1–100, default 20), `sort` (`createdAt` or `dueDate`, then `,asc` or `,desc`; default `createdAt,desc`). Filters combine, and tasks without a due date always come last. The response is `{ content, page, size, totalElements, totalPages }`. Invalid values get a 400.
 
@@ -139,7 +148,7 @@ Other platforms: set the same variables (`SPRING_PROFILES_ACTIVE=prod`, `DB_URL`
 - `docs/postman/task-manager-api.postman_collection.json`: 64 requests in 5 folders (health, auth, projects and members, tasks, comments and dashboard). Run the folders in order; each run registers fresh users, so it can be repeated against the same database.
 - `docs/postman/local.postman_environment.json`: `baseUrl = http://localhost:8081`. Select it in Postman, or edit `baseUrl` for another address.
 - From the command line: `npx newman@6 run docs/postman/task-manager-api.postman_collection.json -e docs/postman/local.postman_environment.json`
-- CI runs the same collection with Newman on every push and PR (see below).
+- CI runs the same collection with Newman on every push and PR, against a **throwaway local PostgreSQL** service container on the CI runner, **not Supabase** (see below). The Supabase run in the test results was a one-off manual check.
 
 ## Tests
 ```
@@ -162,9 +171,15 @@ Other platforms: set the same variables (`SPRING_PROFILES_ACTIVE=prod`, `DB_URL`
 - `TaskFlowIntegrationTest`: owner, member and outsider over real HTTP on PostgreSQL, plus search, combined filters, sorting with tasks without a due date last, paging without overlaps, and comments deleted with their task.
 - `CommentServiceTest`, `DashboardServiceTest`, `CommentAndDashboardControllerTest`: comment rules and validation, status counts with zeros, "today" in UTC, the 50-task limit with totals.
 - `CommentDashboardIntegrationTest`: comments from owner and member oldest first, outsiders, archived projects, and dashboard numbers checked against tasks in PostgreSQL (including 60 overdue tasks: 50 listed, total 60).
+- `OptimisticLockingIntegrationTest`: a stale screen gets 409 and the newer change is kept, requests without `version` still work, removing a member increases the version, stale project edits, and two overlapping transactions on the same task (the second fails instead of overwriting).
 - `EntityMappingTest`: saves and reloads every entity (generated ids and timestamps, enums stored as text, date-only due dates, the composite member key, email normalization). Its startup also runs Hibernate's schema validation.
 
 The integration tests use a throwaway PostgreSQL container (Testcontainers), so they need Docker and are skipped when Docker isn't running. CI always runs them.
+
+**Test and production databases are kept apart** (decision D-40):
+- Surefire removes `SPRING_PROFILES_ACTIVE`, `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` and `JWT_SECRET` from the test JVM, so production settings in your shell are never seen by the tests.
+- `TestDatabaseGuard` (registered for every Spring test in `src/test/resources/META-INF/spring.factories`) stops a test context that has the `prod` profile or a DataSource on any host other than this machine. `TestDatabaseGuardTest` checks that a Supabase URL is refused.
+- Every integration test gets its own throwaway Testcontainers database, separate from the docker-compose dev database (port 5433) and from Supabase. CI has no Supabase credentials at all.
 
 Mockito is loaded as a JVM agent by surefire (see `pom.xml`), so tests don't print the self-attach warning.
 
@@ -183,21 +198,28 @@ Every error uses the same JSON body:
 | 404 | Unknown route or `ResponseStatusException(NOT_FOUND)` |
 | 405 / 415 | Wrong HTTP method (with an `Allow` header) / unsupported `Content-Type` |
 | 409 etc. | Any `ResponseStatusException` keeps its status and reason |
+| 409 | Also: a stale `version` or two overlapping changes to the same task or project (D-43) |
+| 429 | Rate limit exceeded (`RateLimitFilter`), with a `Retry-After` header |
 | 500 | Unexpected errors only. The client sees `"Unexpected error"` and the details go to the log |
 
 ## Security notes
 - Secrets come from environment variables only. Never commit `.env`.
 - Stateless: no sessions and no CSRF tokens. JWTs are sent in the `Authorization` header.
 - Passwords are hashed with BCrypt (`PasswordEncoder` bean).
-- CORS allows only `FRONTEND_ORIGIN`.
+- CORS allows only `FRONTEND_ORIGIN`. A `*` wildcard is refused at startup.
+- **Rate limiting** (`RateLimitFilter`, D-41): per client IP and per minute, 20 register/login requests and 300 other `/api` requests by default (`RATE_LIMIT_AUTH_PER_MINUTE`, `RATE_LIMIT_API_PER_MINUTE`, `RATE_LIMIT_ENABLED`). Over the limit the API answers 429 with `Retry-After`. It runs before Spring Security, so floods never reach JWT checks or BCrypt. `/api/health` and CORS preflights are not counted. The tests turn it off (`src/test/resources/application.properties`) except in the rate-limit tests.
+- **Security headers** (D-42): `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'`, `Referrer-Policy: no-referrer`, plus Spring Security's `X-Content-Type-Options`, `X-Frame-Options: DENY`, `Cache-Control: no-store`, and HSTS on HTTPS requests.
+- What is still needed before a real deployment is listed in [docs/security-checklist.md](docs/security-checklist.md).
 - Supabase's public Data API can't reach the data: the `anon` and `authenticated` roles have no privileges on our tables, and RLS is enabled with no policies as a second layer (`V5`, decision D-14). The backend connects as the table owner and enforces authorization itself. Checked on the real Supabase project (see [test results](docs/test-results.md)).
 - `.env.prod` holds the Supabase password locally and is ignored by git.
+- Tests can't touch the production database (see [Tests](#tests), D-40).
 
 Latest full build and test run: [docs/test-results.md](docs/test-results.md).
 
 ## Continuous integration
-`.github/workflows/ci.yml` runs on every push and pull request to `develop` and `main`. It sets up JDK 21 (Temurin) with a Maven cache, then runs `./mvnw -B verify`, which compiles, runs every test including the Testcontainers one, and packages the jar. Surefire reports are uploaded as an artifact. A second job, **Postman collection (Newman)**, starts the app with a fresh PostgreSQL service and runs every request in `docs/postman` with Newman; its report and the app log are uploaded as an artifact.
+`.github/workflows/ci.yml` runs on every push and pull request to `develop` and `main`. It sets up JDK 21 (Temurin) with a Maven cache, then runs `./mvnw -B verify`, which compiles, runs every test including the Testcontainers one, and packages the jar. Surefire reports are uploaded as an artifact. A second job, **Postman collection (Newman)**, starts the app with the default `local` profile against a fresh PostgreSQL 17 service container on the CI runner and runs every request in `docs/postman` with Newman; its report and the app log are uploaded as an artifact. **CI never connects to Supabase:** no Supabase credentials exist in the repository or in GitHub secrets, and both jobs use throwaway databases that are deleted when the run ends.
 
 ## Git workflow
 - `main` holds released phases. Never push or merge into it directly; the team lead merges `develop` → `main` after approval.
+- Branch protection (enabled 2026-12-09, team lead review): `main` and `develop` accept changes only through pull requests with green CI. `main` also needs one approving review. Force-pushes and branch deletion are blocked, and the rules apply to admins too.
 - `develop` is the integration branch. Every feature or fix gets its own branch from `develop` (`feature/...`, `fix/...`, `test/...`, `ci/...`), and a PR back into `develop` after review and a green CI run.

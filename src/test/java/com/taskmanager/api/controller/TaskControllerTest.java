@@ -60,7 +60,7 @@ class TaskControllerTest {
 
 	private static final TaskResponse TASK = new TaskResponse(TASK_ID, PROJECT_ID, "Write docs", null, TaskStatus.TODO,
 			TaskPriority.HIGH, LocalDate.of(2026, 12, 1), new UserSummary(ME, "Alice", "alice@example.com"), true,
-			Instant.parse("2026-12-06T10:00:00Z"), Instant.parse("2026-12-06T11:00:00Z"));
+			Instant.parse("2026-12-06T10:00:00Z"), Instant.parse("2026-12-06T11:00:00Z"), 3);
 
 	@Autowired
 	private MockMvc mockMvc;
@@ -100,7 +100,8 @@ class TaskControllerTest {
 				.andExpect(jsonPath("$.status").value("TODO"))
 				.andExpect(jsonPath("$.dueDate").value("2026-12-01"))
 				.andExpect(jsonPath("$.assignee.name").value("Alice"))
-				.andExpect(jsonPath("$.overdue").value(true));
+				.andExpect(jsonPath("$.overdue").value(true))
+				.andExpect(jsonPath("$.version").value(3));
 
 		ArgumentCaptor<CreateTaskRequest> sent = ArgumentCaptor.forClass(CreateTaskRequest.class);
 		verify(taskService).create(eq(PROJECT_ID), eq(ME), sent.capture());
@@ -152,11 +153,26 @@ class TaskControllerTest {
 		mockMvc.perform(json(patch("/api/tasks/" + TASK_ID + "/status"), "{\"status\":\"BLOCKED\"}"))
 				.andExpect(status().isBadRequest());
 
-		when(taskService.changeStatus(TASK_ID, ME, TaskStatus.DONE))
+		when(taskService.changeStatus(TASK_ID, ME, TaskStatus.DONE, null))
 				.thenThrow(new ForbiddenException("Only the project owner or the assignee can change the status"));
 		mockMvc.perform(json(patch("/api/tasks/" + TASK_ID + "/status"), "{\"status\":\"DONE\"}"))
 				.andExpect(status().isForbidden())
 				.andExpect(jsonPath("$.message").value("Only the project owner or the assignee can change the status"));
+	}
+
+	@Test
+	void statusChangePassesTheVersionOnAndRejectsANegativeOne() throws Exception {
+		when(taskService.changeStatus(TASK_ID, ME, TaskStatus.DONE, 3L)).thenReturn(TASK);
+		mockMvc.perform(json(patch("/api/tasks/" + TASK_ID + "/status"), "{\"status\":\"DONE\",\"version\":3}"))
+				.andExpect(status().isOk());
+		verify(taskService).changeStatus(TASK_ID, ME, TaskStatus.DONE, 3L);
+
+		mockMvc.perform(json(patch("/api/tasks/" + TASK_ID + "/status"), "{\"status\":\"DONE\",\"version\":-1}"))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.fieldErrors.version").exists());
+		mockMvc.perform(json(patch("/api/tasks/" + TASK_ID), "{\"title\":\"x\",\"version\":-1}"))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.fieldErrors.version").exists());
 	}
 
 	@Test

@@ -12,6 +12,7 @@ import com.taskmanager.api.entity.TaskPriority;
 import com.taskmanager.api.entity.TaskStatus;
 import com.taskmanager.api.entity.User;
 import com.taskmanager.api.exception.BadRequestException;
+import com.taskmanager.api.exception.ConflictException;
 import com.taskmanager.api.exception.ForbiddenException;
 import com.taskmanager.api.exception.NotFoundException;
 import com.taskmanager.api.mapper.TaskMapper;
@@ -38,6 +39,8 @@ public class TaskService {
 	static final String ASSIGNEE_NOT_MEMBER = "Assignee must be a member of this project";
 
 	static final String OWNER_OR_ASSIGNEE = "Only the project owner or the assignee can change the status";
+
+	static final String TASK_CHANGED = "This task was changed by someone else. Reload it and try again.";
 
 	private final TaskRepository tasks;
 
@@ -92,6 +95,7 @@ public class TaskService {
 	public TaskResponse update(UUID taskId, UUID userId, UpdateTaskRequest request) {
 		Task task = load(taskId);
 		access.requireMember(task.getProject(), userId, TASK_NOT_FOUND).requireNotArchived().requireOwner();
+		requireVersion(task, request.getVersion());
 		if (request.hasTitle()) {
 			if (request.getTitle() == null) {
 				throw new BadRequestException("title can't be null");
@@ -120,12 +124,22 @@ public class TaskService {
 	/** The owner, or the member the task is assigned to (FR-07). Any status may change to any other. */
 	@Transactional
 	public TaskResponse changeStatus(UUID taskId, UUID userId, TaskStatus status) {
+		return changeStatus(taskId, userId, status, null);
+	}
+
+	/**
+	 * Like {@link #changeStatus(UUID, UUID, TaskStatus)}, but with the task {@code version} the client last
+	 * saw (optional, D-43).
+	 */
+	@Transactional
+	public TaskResponse changeStatus(UUID taskId, UUID userId, TaskStatus status, Long version) {
 		Task task = load(taskId);
 		ProjectAccess.Access a = access.requireMember(task.getProject(), userId, TASK_NOT_FOUND).requireNotArchived();
 		boolean isAssignee = task.getAssignee() != null && task.getAssignee().getId().equals(userId);
 		if (!a.isOwner() && !isAssignee) {
 			throw new ForbiddenException(OWNER_OR_ASSIGNEE);
 		}
+		requireVersion(task, version);
 		task.setStatus(status);
 		tasks.flush();
 		return mapper.toResponse(task);
@@ -202,6 +216,17 @@ public class TaskService {
 			return new BadRequestException("sort must be createdAt or dueDate, optionally followed by ,asc or ,desc");
 		}
 
+	}
+
+	/**
+	 * Optimistic locking, step 1 (D-43): if the client sent the version it last saw and the task has changed
+	 * since, refuse instead of overwriting the newer change. Step 2 is Hibernate's own {@code @Version} check
+	 * when the update is written, which catches two requests that overlap on the server.
+	 */
+	private static void requireVersion(Task task, Long expectedVersion) {
+		if (expectedVersion != null && expectedVersion != task.getVersion()) {
+			throw new ConflictException(TASK_CHANGED);
+		}
 	}
 
 }

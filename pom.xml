@@ -132,6 +132,14 @@
 				<artifactId>maven-surefire-plugin</artifactId>
 				<configuration>
 					<argLine>@{argLine} -javaagent:${org.mockito:mockito-core:jar} -Xshare:off</argLine>
+					<!-- Tests never see production settings, even if they are set in the shell (D-40). -->
+					<excludedEnvironmentVariables>
+						<excludedEnvironmentVariable>SPRING_PROFILES_ACTIVE</excludedEnvironmentVariable>
+						<excludedEnvironmentVariable>DB_URL</excludedEnvironmentVariable>
+						<excludedEnvironmentVariable>DB_USERNAME</excludedEnvironmentVariable>
+						<excludedEnvironmentVariable>DB_PASSWORD</excludedEnvironmentVariable>
+						<excludedEnvironmentVariable>JWT_SECRET</excludedEnvironmentVariable>
+					</excludedEnvironmentVariables>
 				</configuration>
 			</plugin>
 		</plugins>

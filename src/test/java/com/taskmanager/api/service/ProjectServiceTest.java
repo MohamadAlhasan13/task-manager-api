@@ -120,6 +120,23 @@ class ProjectServiceTest {
 	}
 
 	@Test
+	void updateWithAStaleVersionIs409AndChangesNothing() {
+		Project project = project(false);
+		ReflectionTestUtils.setField(project, "version", 2L);
+		when(access.requireOwnerToChange(project.getId(), owner.getId()))
+				.thenReturn(new ProjectAccess.Access(project, ProjectRole.OWNER));
+
+		assertThatThrownBy(() -> service.update(project.getId(), owner.getId(),
+				new UpdateProjectRequest("Old view", null, 1L)))
+				.isInstanceOf(ConflictException.class).hasMessageContaining(ProjectService.PROJECT_CHANGED);
+		assertThat(project.getName()).isEqualTo("Website");
+		verify(projects, never()).flush();
+
+		service.update(project.getId(), owner.getId(), new UpdateProjectRequest("Current view", null, 2L));
+		assertThat(project.getName()).isEqualTo("Current view");
+	}
+
+	@Test
 	void updateIsRefusedWhenAccessIsRefused() {
 		UUID projectId = UUID.randomUUID();
 		when(access.requireOwnerToChange(any(), any())).thenThrow(new ForbiddenException("Only the project owner"));

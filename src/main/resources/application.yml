@@ -26,6 +26,11 @@ app:
   jwt:
     # Access-token lifetime. No refresh tokens in V1: after expiry the user logs in again.
     expiration-minutes: ${JWT_EXPIRATION_MINUTES:60}
+  rate-limit:
+    # Requests per client IP per minute (D-41). Over the limit the API answers 429 with Retry-After.
+    enabled: ${RATE_LIMIT_ENABLED:true}
+    auth-per-minute: ${RATE_LIMIT_AUTH_PER_MINUTE:20}    # POST /api/auth/register and /login
+    api-per-minute: ${RATE_LIMIT_API_PER_MINUTE:300}     # every other /api request
 
 server:
   port: ${PORT:8080}

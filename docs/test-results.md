@@ -2,6 +2,26 @@
 
 Newest first. Each Phase 2 branch adds its results here.
 
+# Team lead review follow-ups (after Phase 2 approval)
+
+Date: 2026-12-09. Each item on its own branch from `develop`, merged through a PR with green CI.
+
+| Review item | Branch / PR | Tests | Evidence |
+|---|---|---|---|
+| README still said Phase 1; CI Postman runs use local PostgreSQL | `docs/readme-phase2-status` (#17) | docs only | – |
+| Test database isolated from production | `test/isolate-test-database` (#18) | 192 total, guard test 4 | The guard stops a test that has the `prod` profile |
+| Rate limiting and production security | `feature/rate-limiting-security` (#19) | 203 total | `docs/evidence/phase2-rate-limit-check.txt` (Newman 123/123, 429 from the 21st login) |
+| Optimistic locking evaluation | `docs/optimistic-locking-evaluation` (#20) | docs only | `docs/design/09-optimistic-locking.md` |
+| Optimistic locking implemented | `feature/optimistic-locking` | **215 total, 0 failures, 0 skipped** | `docs/evidence/phase2-optimistic-locking-newman.txt` (Newman 74 requests, 145/145) |
+
+**Optimistic locking checks:**
+- New: `OptimisticLockingIntegrationTest` (5), plus version tests in `TaskServiceTest` (3), `ProjectServiceTest` (1), `TaskControllerTest` (1), `GlobalExceptionHandlerTest` (1) and `SchemaMigrationTest` (1).
+- Mutation checks:
+  - Without `@Version` on `Task`: 3 integration tests fail.
+  - Ignoring the client's `version`: 3 tests fail.
+  - The member-removal query no longer increasing `version`: 1 test fails.
+- V6 was applied in place to the existing local database (V5 → V6) without problems.
+
 # Phase 2 summary (backend)
 
 All Phase 2 branches were developed from `develop` and merged through reviewed PRs with green CI:
@@ -13,7 +33,7 @@ All Phase 2 branches were developed from `develop` and merged through reviewed P
 | Authorization + projects and members (FR-04, FR-05) | `feature/projects` (#11) | `/api/projects`, `/api/projects/{id}/members`; 404 → 409 → 403 | 37 new | Postman 68/68 |
 | Tasks, status, priority, search (FR-06–09) | `feature/tasks` (#12) | `/api/projects/{id}/tasks`, `/api/tasks/{id}`, `/status` | 31 new | Postman 99/99 |
 | Comments and dashboard (FR-10, FR-11) | `feature/comments-dashboard` (#13) | `/api/tasks/{id}/comments`, `/api/projects/{id}/dashboard` | 19 new | Postman 123/123 |
-| Supabase connection + Postman verification | `feature/supabase-postman` | `prod` profile on Supabase, `run-prod.ps1`, Newman in CI | 188 total + Newman job | Newman 123/123 on Supabase |
+| Supabase connection + Postman verification | `feature/supabase-postman` | `prod` profile on Supabase, `run-prod.ps1`, Newman in CI (local PostgreSQL) | 188 total + Newman job | Newman 123/123, once manually on Supabase and on every CI run on local PostgreSQL |
 
 # Phase 2: Supabase connection and Postman (`feature/supabase-postman`)
 
@@ -38,7 +58,7 @@ Supabase project `task-manager` (Free plan, region ap-southeast-1), connected th
 Newman run of the full collection (`docs/postman/task-manager-api.postman_collection.json`, 64 requests, 5 folders) with `docs/postman/local.postman_environment.json`, against the API running on Supabase: **123 assertions passed, 0 failed**. Average response time 1.4 s because the database is in Singapore (decision D-38). Full output: [evidence/phase2-supabase-newman-run.txt](evidence/phase2-supabase-newman-run.txt).
 
 ## CI
-New job **Postman collection (Newman)**: builds the jar, starts it with a PostgreSQL 17 service container and runs the whole collection with Newman. Locally the same command passed 123/123 against Docker PostgreSQL.
+New job **Postman collection (Newman)**: builds the jar, starts it with the `local` profile against a throwaway PostgreSQL 17 service container on the runner, and runs the whole collection with Newman. It does **not** use Supabase; the Supabase run above was a one-off manual check. Locally the same command passed 123/123 against Docker PostgreSQL.
 
 # Phase 2: comments and dashboard (`feature/comments-dashboard`)
 

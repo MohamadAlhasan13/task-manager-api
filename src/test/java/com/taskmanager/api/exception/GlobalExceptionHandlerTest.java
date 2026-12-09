@@ -21,6 +21,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.InsufficientAuthenticationException;
 import org.springframework.security.test.context.support.WithMockUser;
@@ -81,6 +82,11 @@ class GlobalExceptionHandlerTest {
 			throw new InsufficientAuthenticationException("token expired");
 		}
 
+		@GetMapping("/stale")
+		String stale() {
+			throw new ObjectOptimisticLockingFailureException("com.taskmanager.api.entity.Task", "row id 42");
+		}
+
 		@GetMapping("/boom")
 		String boom() {
 			throw new IllegalStateException("SELECT * FROM users -- secret internals");
@@ -99,6 +105,14 @@ class GlobalExceptionHandlerTest {
 				.andExpect(jsonPath("$.path").value("/api/test/items"))
 				.andExpect(jsonPath("$.timestamp").exists())
 				.andExpect(jsonPath("$.fieldErrors.title").exists());
+	}
+
+	@Test
+	void concurrentUpdateReturns409WithoutInternals() throws Exception {
+		mockMvc.perform(get("/api/test/stale"))
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.status").value(409))
+				.andExpect(jsonPath("$.message").value(GlobalExceptionHandler.CHANGED_CONCURRENTLY));
 	}
 
 	@Test

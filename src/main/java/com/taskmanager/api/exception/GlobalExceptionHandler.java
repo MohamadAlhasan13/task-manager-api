@@ -8,6 +8,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.TypeMismatchException;
 import org.springframework.http.HttpHeaders;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
@@ -83,6 +84,16 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 	@ExceptionHandler(AuthenticationException.class)
 	ResponseEntity<Object> handleAuthentication(AuthenticationException ex, NativeWebRequest request) {
 		return respond(ex, HttpStatus.UNAUTHORIZED, "Authentication required", request);
+	}
+
+	// ---- 409 when two requests change the same row at the same time (D-43) -----------
+
+	static final String CHANGED_CONCURRENTLY = "This item was changed by someone else. Reload it and try again.";
+
+	@ExceptionHandler(ObjectOptimisticLockingFailureException.class)
+	ResponseEntity<Object> handleOptimisticLock(ObjectOptimisticLockingFailureException ex,
+			NativeWebRequest request) {
+		return respond(ex, HttpStatus.CONFLICT, CHANGED_CONCURRENTLY, request);
 	}
 
 	// ---- Anything else ---------------------------------------------------------------
