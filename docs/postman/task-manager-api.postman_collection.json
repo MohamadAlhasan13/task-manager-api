@@ -75,6 +75,16 @@
       "key": "yesterday",
       "value": "",
       "description": "Set before the overdue task is created"
+    },
+    {
+      "key": "lockTaskId",
+      "value": "",
+      "description": "Set by \"Optimistic locking\" folder"
+    },
+    {
+      "key": "projectVersion",
+      "value": "",
+      "description": "Set by \"Owner: read the project's version\""
     }
   ],
   "item": [
@@ -1729,6 +1739,358 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('status 404', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Optimistic locking",
+      "description": "Two people edit the same task or project. A request that sends an old `version` gets 409 instead of overwriting the newer change (D-43).",
+      "item": [
+        {
+          "name": "Owner: create a task for the member (201, version 0)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/projects/{{taskProjectId}}/tasks",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Login page\",\n  \"assigneeId\": \"{{memberId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 201', () => pm.response.to.have.status(201));",
+                  "pm.test('version starts at 0', () => pm.expect(pm.response.json().version).to.eql(0));",
+                  "pm.collectionVariables.set('lockTaskId', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Member: change the status, sending version 0 (200, version 1)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{memberToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/tasks/{{lockTaskId}}/status",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"IN_PROGRESS\",\n  \"version\": 0\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('version is now 1', () => pm.expect(pm.response.json().version).to.eql(1));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Owner: edit the title from a stale screen, version 0 (409)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/tasks/{{lockTaskId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Sign-in page\",\n  \"version\": 0\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 409', () => pm.response.to.have.status(409));",
+                  "pm.test('reload message', () => pm.expect(pm.response.json().message).to.eql('This task was changed by someone else. Reload it and try again.'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Owner: reload the task, the member's change is kept (200)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/tasks/{{lockTaskId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "const t = pm.response.json();",
+                  "pm.test('title not overwritten', () => pm.expect(t.title).to.eql('Login page'));",
+                  "pm.test('member status kept', () => pm.expect(t.status).to.eql('IN_PROGRESS'));",
+                  "pm.test('version 1', () => pm.expect(t.version).to.eql(1));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Owner: edit the title with the current version 1 (200, version 2)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/tasks/{{lockTaskId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Sign-in page\",\n  \"version\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('title changed', () => pm.expect(pm.response.json().title).to.eql('Sign-in page'));",
+                  "pm.test('version 2', () => pm.expect(pm.response.json().version).to.eql(2));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Owner: a negative version (400)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/tasks/{{lockTaskId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"x\",\n  \"version\": -1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 400', () => pm.response.to.have.status(400));",
+                  "pm.test('version field error', () => pm.expect(pm.response.json().fieldErrors).to.have.property('version'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Owner: read the project's version (200)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/projects/{{taskProjectId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('has a version', () => pm.expect(pm.response.json().version).to.be.a('number'));",
+                  "pm.collectionVariables.set('projectVersion', pm.response.json().version);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Owner: edit the project with the current version (200)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/projects/{{taskProjectId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"description\": \"Edited with the current version\",\n  \"version\": {{projectVersion}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('version went up by 1', () => pm.expect(pm.response.json().version).to.eql(Number(pm.collectionVariables.get('projectVersion')) + 1));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Owner: edit the project with the old version (409)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/projects/{{taskProjectId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"description\": \"Edited from a stale screen\",\n  \"version\": {{projectVersion}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 409', () => pm.response.to.have.status(409));",
+                  "pm.test('reload message', () => pm.expect(pm.response.json().message).to.eql('This project was changed by someone else. Reload it and try again.'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Owner: delete the task again (204)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/tasks/{{lockTaskId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 204', () => pm.response.to.have.status(204));"
                 ]
               }
             }
