@@ -207,4 +207,5 @@ Latest full build and test run: [docs/test-results.md](docs/test-results.md).
 
 ## Git workflow
 - `main` holds released phases. Never push or merge into it directly; the team lead merges `develop` → `main` after approval.
+- Branch protection (enabled 2026-12-09, team lead review): `main` and `develop` accept changes only through pull requests with green CI. `main` also needs one approving review. Force-pushes and branch deletion are blocked, and the rules apply to admins too.
 - `develop` is the integration branch. Every feature or fix gets its own branch from `develop` (`feature/...`, `fix/...`, `test/...`, `ci/...`), and a PR back into `develop` after review and a green CI run.
