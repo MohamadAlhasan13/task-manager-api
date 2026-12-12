@@ -59,4 +59,9 @@ public class ProjectController {
 		return projectService.archive(id, currentUser.id());
 	}
 
+	@PostMapping("/{id}/unarchive")
+	public ProjectResponse unarchive(@PathVariable UUID id) {
+		return projectService.unarchive(id, currentUser.id());
+	}
+
 }

@@ -68,7 +68,7 @@ New / Edit project (dialog)
 +-----------------------------------+
 ```
 
-`[Edit]` and `[Archive]` are only shown to the owner. Archive asks for confirmation.
+`[Edit]` and `[Archive]` are only shown to the owner. Archive asks for confirmation. On an archived project the owner sees `[Restore]` instead (D-47).
 
 ---
 

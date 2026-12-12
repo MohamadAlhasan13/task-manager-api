@@ -86,11 +86,12 @@ All endpoints need `Authorization: Bearer <accessToken>`. A user only sees proje
 | `GET /api/projects/{id}` | Member | 200 project with `owner` and `myRole` |
 | `PATCH /api/projects/{id}` `{ name?, description? }` | Owner | 200. Only the fields sent change; `"description": ""` clears it |
 | `POST /api/projects/{id}/archive` | Owner | 200 `archived: true`. 409 if it is already archived |
+| `POST /api/projects/{id}/unarchive` | Owner | 200 `archived: false`: the project can be changed again. 409 if it isn't archived |
 | `GET /api/projects/{id}/members` | Member | 200 members, owner first |
 | `POST /api/projects/{id}/members` `{ email }` | Owner | 201 member. 404 no user with this email, 409 already a member |
 | `DELETE /api/projects/{id}/members/{userId}` | Owner | 204. Their tasks in the project become unassigned. 409 for the owner |
 
-Checks run in this order: **404** if the project doesn't exist or you aren't a member (so other people's projects stay hidden), then **409** if the request changes an archived project, then **403** if a member tries an owner-only action. Archived projects can still be read.
+Checks run in this order: **404** if the project doesn't exist or you aren't a member (so other people's projects stay hidden), then **409** if the request changes an archived project, then **403** if a member tries an owner-only action. Archived projects can still be read, and the owner can restore them.
 
 ## Tasks
 | Endpoint | Who | Result |

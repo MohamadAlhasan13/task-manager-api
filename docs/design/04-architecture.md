@@ -90,7 +90,7 @@ Checks happen in the **service layer** on every request, in this order:
 | Action | Owner | Assigned member | Other member | Non-member |
 |---|---|---|---|---|
 | View project, tasks, comments, dashboard | ✅ | ✅ | ✅ | 404 |
-| Edit / archive project | ✅ | 403 | 403 | 404 |
+| Edit / archive / restore project | ✅ | 403 | 403 | 404 |
 | Add / remove members | ✅ | 403 | 403 | 404 |
 | Create / edit / assign / delete task | ✅ | 403 | 403 | 404 |
 | Change task status | ✅ | ✅ | 403 | 404 |

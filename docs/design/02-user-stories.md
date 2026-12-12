@@ -62,6 +62,12 @@ As an **owner**, I want to archive a finished project, so that it's read-only bu
 - AC2: After archiving, any change to the project, its members, tasks or comments returns **409**.
 - AC3: Members can still view everything in it.
 
+### US-08b Restore an archived project (FR-04, D-47)
+As an **owner**, I want to restore an archived project, so that the team can work in it again.
+- AC1: Only the owner can restore (**403** for members, **404** for non-members).
+- AC2: Restoring a project that isn't archived returns **409**.
+- AC3: After restoring, the project, its members, tasks and comments can be changed again.
+
 ### US-09 Add a member (FR-05)
 As an **owner**, I want to add a registered user by email, so that they can work on the project.
 - AC1: Unknown email returns **404** ("No user with this email").
@@ -153,4 +159,4 @@ Demonstrated with three accounts, **Alice** (owner), **Bob** (member) and **Caro
 5. Carol gets 404 for the project, its tasks and its dashboard.
 6. Alice filters and sorts tasks and checks the dashboard (counts, overdue, assigned to me).
 7. Alice removes Bob; Bob's task becomes unassigned and Bob gets 404.
-8. Alice archives the project; any change now returns 409, but reading still works.
+8. Alice archives the project; any change now returns 409, but reading still works. Alice restores it and changes work again.
