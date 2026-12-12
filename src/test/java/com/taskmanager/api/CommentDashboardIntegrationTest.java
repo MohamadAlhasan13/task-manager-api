@@ -98,7 +98,9 @@ class CommentDashboardIntegrationTest {
 		assertThat(posted.json().get("message").asString()).isEqualTo("Task not found");
 		assertThat(api.post(comments(task), "{\"body\":\" \"}", bob).status()).isEqualTo(400);
 		assertThat(api.get(comments(UUID.randomUUID().toString()), owner).status()).isEqualTo(404);
-		assertThat(jdbc.queryForObject("SELECT count(*) FROM comments", Long.class)).isZero();
+		// Only this test's task: other tests in this class leave their comments in the shared database.
+		assertThat(jdbc.queryForObject("SELECT count(*) FROM comments WHERE task_id = ?", Long.class, UUID.fromString(task)))
+				.isZero();
 	}
 
 	@Test
