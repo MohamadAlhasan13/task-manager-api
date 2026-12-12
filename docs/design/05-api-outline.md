@@ -62,6 +62,7 @@ Produced by `GlobalExceptionHandler` (MVC errors) and `JsonSecurityErrorHandler`
 | GET | `/api/projects/{id}` | Member | – | **200** `ProjectResponse` | 404 |
 | PATCH | `/api/projects/{id}` | Owner | `{ name?, description?, version }` | **200** `ProjectResponse` | 400, 403, 404, 409 archived or stale `version` |
 | POST | `/api/projects/{id}/archive` | Owner | – | **200** `ProjectResponse` (`archived: true`) | 403, 404, 409 already archived |
+| POST | `/api/projects/{id}/unarchive` | Owner | – | **200** `ProjectResponse` (`archived: false`) | 403, 404, 409 not archived |
 
 `ProjectSummary` = `{ id, name, archived, myRole: "OWNER" | "MEMBER", memberCount }`
 `ProjectResponse` = `{ id, name, description, archived, owner: UserSummary, myRole, createdAt, updatedAt, version }`
@@ -147,7 +148,7 @@ Produced by `GlobalExceptionHandler` (MVC errors) and `JsonSecurityErrorHandler`
 | FR | Endpoints |
 |---|---|
 | FR-01, FR-02, FR-03 | `/auth/register`, `/auth/login`, `/users/me` |
-| FR-04 | `/projects`, `/projects/{id}`, `/projects/{id}/archive` |
+| FR-04 | `/projects`, `/projects/{id}`, `/projects/{id}/archive`, `/projects/{id}/unarchive` |
 | FR-05 | `/projects/{id}/members`, `/projects/{id}/members/{userId}` |
 | FR-06, FR-08 | `/projects/{id}/tasks` (POST), `/tasks/{id}` (GET, PATCH, DELETE) |
 | FR-07 | `/tasks/{id}/status` |

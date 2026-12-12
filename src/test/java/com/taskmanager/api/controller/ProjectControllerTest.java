@@ -75,6 +75,7 @@ class ProjectControllerTest {
 				.andExpect(status().isUnauthorized());
 		mockMvc.perform(get("/api/projects/" + PROJECT_ID)).andExpect(status().isUnauthorized());
 		mockMvc.perform(post("/api/projects/" + PROJECT_ID + "/archive")).andExpect(status().isUnauthorized());
+		mockMvc.perform(post("/api/projects/" + PROJECT_ID + "/unarchive")).andExpect(status().isUnauthorized());
 	}
 
 	@Test
@@ -185,6 +186,11 @@ class ProjectControllerTest {
 		mockMvc.perform(post("/api/projects/" + PROJECT_ID + "/archive").with(signedIn()))
 				.andExpect(status().isConflict())
 				.andExpect(jsonPath("$.message").value("Project is already archived"));
+
+		when(projectService.unarchive(PROJECT_ID, ME)).thenThrow(new ConflictException("Project is not archived"));
+		mockMvc.perform(post("/api/projects/" + PROJECT_ID + "/unarchive").with(signedIn()))
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.message").value("Project is not archived"));
 	}
 
 }

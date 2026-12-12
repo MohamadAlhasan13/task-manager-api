@@ -16,7 +16,7 @@ import java.time.Instant;
 import java.util.UUID;
 import org.hibernate.Hibernate;
 
-/** A project (spec FR-04). Archived projects stay readable but can't be modified. */
+/** A project (spec FR-04). Archived projects stay readable but can't be modified until restored (D-47). */
 @Entity
 @Table(name = "projects")
 public class Project {
