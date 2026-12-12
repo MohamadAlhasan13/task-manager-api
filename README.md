@@ -105,7 +105,7 @@ Checks run in this order: **404** if the project doesn't exist or you aren't a m
 
 The assignee must be a member of the project (400 otherwise). A task is `overdue` when its due date is before today (UTC) and it isn't `DONE`. Tasks follow the same 404 → 409 → 403 order as projects: an outsider gets 404 "Task not found", and tasks of an archived project are read-only.
 
-**Concurrent edits (optimistic locking, D-43, D-44):** tasks and projects return a `version` that goes up on every change. Send it back as `version` (required) in `PATCH /api/tasks/{id}`, `PATCH /api/tasks/{id}/status` or `PATCH /api/projects/{id}`. If someone else changed the item since you loaded it, you get **409** "This task was changed by someone else. Reload it and try again." and nothing is overwritten. Leaving `version` out is a 400, so no request can skip the check. Hibernate's `@Version` check also stops two overlapping requests from overwriting each other, and removing a member increases the version of the tasks that get unassigned. Background: [optimistic locking evaluation](docs/design/09-optimistic-locking.md).
+**Concurrent edits (optimistic locking, D-43, D-44):** tasks, projects and comments return a `version` that goes up on every change. Send it back as `version` (required) in `PATCH /api/tasks/{id}`, `PATCH /api/tasks/{id}/status`, `PATCH /api/projects/{id}` or `PATCH /api/tasks/{id}/comments/{commentId}`. If someone else changed the item since you loaded it, you get **409** "This task was changed by someone else. Reload it and try again." and nothing is overwritten. Leaving `version` out is a 400, so no request can skip the check. Hibernate's `@Version` check also stops two overlapping requests from overwriting each other, and removing a member increases the version of the tasks that get unassigned. Background: [optimistic locking evaluation](docs/design/09-optimistic-locking.md).
 
 **List query:** `q` (title contains, ignoring case), `status`, `priority`, `assigneeId` (a user id or `none`), `page` (from 0), `size` (1–100, default 20), `sort` (`createdAt` or `dueDate`, then `,asc` or `,desc`; default `createdAt,desc`). Filters combine, and tasks without a due date always come last. The response is `{ content, page, size, totalElements, totalPages }`. Invalid values get a 400.
 
@@ -114,13 +114,15 @@ The assignee must be a member of the project (400 otherwise). A task is `overdue
 |---|---|---|
 | `GET /api/tasks/{id}/comments` | Member | 200 comments, oldest first, each with `author` and `createdAt` |
 | `POST /api/tasks/{id}/comments` `{ body }` | Member (owner included) | 201 comment. Body trimmed, 1–2000 characters. 409 on an archived project |
+| `PATCH /api/tasks/{id}/comments/{commentId}` `{ body, version }` | The comment's author | 200 comment with `editedAt` set. 403 for anyone else, 409 on a stale `version` or an archived project |
+| `DELETE /api/tasks/{id}/comments/{commentId}` | The comment's author | 204. 403 for anyone else, 409 on an archived project |
 | `GET /api/projects/{id}/dashboard` | Member | 200 `{ projectId, statusCounts, overdueCount, overdueTasks, myTaskCount, myTasks }` |
 
 - `statusCounts` always has `TODO`, `IN_PROGRESS` and `DONE`, with 0 for a status that has no tasks.
 - `overdueTasks` are tasks due before today (UTC) that aren't `DONE`, oldest due date first.
 - `myTasks` are my tasks that aren't `DONE`, soonest due date first, tasks without a due date last.
 - Each list holds at most 50 tasks; `overdueCount` and `myTaskCount` are the full totals.
-- Comments can't be edited or deleted in V1, and they're deleted together with their task. An outsider gets 404, and archived projects stay readable.
+- Authors can edit and delete their own comments, nobody else's (D-48). Comments are deleted together with their task. An outsider gets 404, and archived projects stay readable.
 
 ## Running against Supabase
 The `prod` profile connects to Supabase PostgreSQL. Flyway creates the schema (V1–V5) on the first start.

@@ -107,8 +107,10 @@ Produced by `GlobalExceptionHandler` (MVC errors) and `JsonSecurityErrorHandler`
 |---|---|---|---|---|---|
 | GET | `/api/tasks/{id}/comments` | Member | – | **200** `CommentResponse[]` (oldest first) | 404 |
 | POST | `/api/tasks/{id}/comments` | Member | `{ body }` | **201** `CommentResponse` | 400, 404, 409 archived |
+| PATCH | `/api/tasks/{id}/comments/{commentId}` | Author | `{ body, version }` | **200** `CommentResponse` | 400, 403 not the author, 404 task or comment, 409 archived or stale `version` |
+| DELETE | `/api/tasks/{id}/comments/{commentId}` | Author | – | **204** | 403 not the author, 404 task or comment, 409 archived |
 
-`CommentResponse` = `{ id, body, author: UserSummary, createdAt }`
+`CommentResponse` = `{ id, body, author: UserSummary, createdAt, editedAt, version }` (`editedAt` is null until the author edits it)
 
 ### Dashboard
 | Method | Path | Who | Success | Errors |
@@ -153,5 +155,5 @@ Produced by `GlobalExceptionHandler` (MVC errors) and `JsonSecurityErrorHandler`
 | FR-06, FR-08 | `/projects/{id}/tasks` (POST), `/tasks/{id}` (GET, PATCH, DELETE) |
 | FR-07 | `/tasks/{id}/status` |
 | FR-09 | `/projects/{id}/tasks` (GET with query params) |
-| FR-10 | `/tasks/{id}/comments` |
+| FR-10 | `/tasks/{id}/comments`, `/tasks/{id}/comments/{commentId}` |
 | FR-11 | `/projects/{id}/dashboard` |

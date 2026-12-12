@@ -112,6 +112,54 @@ class CommentDashboardIntegrationTest {
 	}
 
 	@Test
+	void authorsEditAndDeleteOnlyTheirOwnComments() throws Exception {
+		String task = createTask("{\"title\":\"Review\"}");
+		JsonNode bobs = api.post(comments(task), "{\"body\":\"Frist\"}", bob).json();
+		String bobsComment = comments(task) + "/" + bobs.get("id").asString();
+		assertThat(bobs.get("version").asLong()).isZero();
+		assertThat(bobs.get("editedAt").isNull()).isTrue();
+
+		Response edited = api.patch(bobsComment, "{\"body\":\" First \",\"version\":0}", bob);
+		assertThat(edited.status()).as(edited.body()).isEqualTo(200);
+		assertThat(edited.json().get("body").asString()).isEqualTo("First");
+		assertThat(edited.json().get("version").asLong()).isEqualTo(1);
+		assertThat(edited.json().get("editedAt").asString()).isNotBlank();
+
+		// The same edit again from an old screen: 409, the text stays.
+		Response stale = api.patch(bobsComment, "{\"body\":\"Overwritten\",\"version\":0}", bob);
+		assertThat(stale.status()).isEqualTo(409);
+		assertThat(api.patch(bobsComment, "{\"body\":\"No version\"}", bob).status()).isEqualTo(400);
+
+		// Not the author: the owner gets 403, an outsider 404, and a comment id on another task 404.
+		Response byOwner = api.patch(bobsComment, "{\"body\":\"Owner edit\",\"version\":1}", owner);
+		assertThat(byOwner.status()).isEqualTo(403);
+		assertThat(byOwner.json().get("message").asString()).isEqualTo("Only the author can change this comment");
+		assertThat(api.delete(bobsComment, owner).status()).isEqualTo(403);
+		assertThat(api.delete(bobsComment, outsider).status()).isEqualTo(404);
+		String otherTask = createTask("{\"title\":\"Other\"}");
+		Response wrongTask = api.delete(comments(otherTask) + "/" + bobs.get("id").asString(), bob);
+		assertThat(wrongTask.status()).isEqualTo(404);
+		assertThat(wrongTask.json().get("message").asString()).isEqualTo("Comment not found");
+		assertThat(values(api.get(comments(task), owner).json(), "body")).containsExactly("First");
+
+		assertThat(api.delete(bobsComment, bob).status()).isEqualTo(204);
+		assertThat(api.get(comments(task), owner).json()).isEmpty();
+		assertThat(api.delete(bobsComment, bob).status()).isEqualTo(404);
+	}
+
+	@Test
+	void commentsOfAnArchivedProjectCantBeEditedOrDeleted() throws Exception {
+		String task = createTask("{\"title\":\"Review\"}");
+		String id = api.post(comments(task), "{\"body\":\"Before\"}", bob).json().get("id").asString();
+		api.post("/api/projects/" + projectId + "/archive", null, owner);
+
+		assertThat(api.patch(comments(task) + "/" + id, "{\"body\":\"After\",\"version\":0}", bob).status())
+				.isEqualTo(409);
+		assertThat(api.delete(comments(task) + "/" + id, bob).status()).isEqualTo(409);
+		assertThat(values(api.get(comments(task), bob).json(), "body")).containsExactly("Before");
+	}
+
+	@Test
 	void dashboardCountsStatusesAndListsOverdueAndMyTasks() throws Exception {
 		String late = createTask("{\"title\":\"Late\",\"dueDate\":\"%s\",\"assigneeId\":\"%s\"}"
 				.formatted(TODAY.minusDays(1), bob.id()));

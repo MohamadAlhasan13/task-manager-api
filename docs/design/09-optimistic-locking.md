@@ -30,7 +30,7 @@ Our `PATCH` only writes the fields that are sent, which already avoids this when
 
 PostgreSQL's default isolation (READ COMMITTED) doesn't prevent this, because neither transaction locks the row when it reads it.
 
-Comments are insert-only and member changes are inserts and deletes protected by the primary key, so they aren't affected.
+Member changes are inserts and deletes protected by the primary key, so they aren't affected. Comments were insert-only at first; since D-48 their authors can edit them, so comments got a `version` too (V7) and editing one requires it, like every other change.
 
 ## 2. Options
 

@@ -30,6 +30,7 @@ erDiagram
         boolean archived "NOT NULL, default false"
         timestamptz created_at "NOT NULL"
         timestamptz updated_at "NOT NULL"
+        bigint version "NOT NULL, default 0"
     }
 
     project_members {
@@ -49,6 +50,7 @@ erDiagram
         date due_date "NULL, date only"
         timestamptz created_at "NOT NULL"
         timestamptz updated_at "NOT NULL"
+        bigint version "NOT NULL, default 0"
     }
 
     comments {
@@ -57,6 +59,8 @@ erDiagram
         uuid author_id FK "NOT NULL -> users"
         varchar body "NOT NULL, 1-2000"
         timestamptz created_at "NOT NULL"
+        timestamptz edited_at "NULL until edited"
+        bigint version "NOT NULL, default 0"
     }
 ```
 
@@ -88,6 +92,7 @@ Every constraint has an explicit name (`pk_`, `uq_`, `fk_`, `ck_` prefixes), so 
 | description | `varchar(2000)` | NULL |
 | archived | `boolean` | NOT NULL, default `false` |
 | created_at, updated_at | `timestamptz` | NOT NULL, default `now()` |
+| version | `bigint` | NOT NULL, default 0, not negative; optimistic locking (V6) |
 
 ### project_members
 | Column | Type | Constraints |
@@ -110,6 +115,7 @@ The owner always has a row here too (spec section 8), so "is this user in the pr
 | priority | `varchar(10)` | NOT NULL, default `'MEDIUM'`, `CHECK (priority IN ('LOW','MEDIUM','HIGH'))` |
 | due_date | `date` | NULL |
 | created_at, updated_at | `timestamptz` | NOT NULL, default `now()` |
+| version | `bigint` | NOT NULL, default 0, not negative; optimistic locking (V6) |
 
 ### comments
 | Column | Type | Constraints |
@@ -119,6 +125,8 @@ The owner always has a row here too (spec section 8), so "is this user in the pr
 | author_id | `uuid` | NOT NULL, FK → `users(id)` |
 | body | `varchar(2000)` | NOT NULL, not blank |
 | created_at | `timestamptz` | NOT NULL, default `now()` |
+| edited_at | `timestamptz` | NULL until the author edits the comment (V7) |
+| version | `bigint` | NOT NULL, default 0, not negative; optimistic locking (V7) |
 
 ## Indexes
 PostgreSQL doesn't index foreign keys automatically, so they're added explicitly.
@@ -162,6 +170,8 @@ In `src/main/resources/db/migration`. They run in every environment (local Docke
 | `V3__create_tasks.sql` | `tasks`, status/priority checks and defaults, indexes |
 | `V4__create_comments.sql` | `comments`, indexes |
 | `V5__enable_row_level_security.sql` | Enables RLS with no policies on all 5 tables. Plain PostgreSQL supports the same statements, so it runs locally too |
+| `V6__add_version_columns.sql` | `projects.version` and `tasks.version` for optimistic locking (D-43) |
+| `V7__comment_edits.sql` | `comments.version` and `comments.edited_at` for editing your own comments (D-48) |
 
 The optional `pg_trgm` title-search index isn't created yet; it would go in a new migration if search gets slow.
 
