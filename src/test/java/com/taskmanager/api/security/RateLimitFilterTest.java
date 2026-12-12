@@ -6,11 +6,14 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockFilterChain;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import tools.jackson.databind.json.JsonMapper;
 
 class RateLimitFilterTest {
@@ -35,7 +38,45 @@ class RateLimitFilterTest {
 	};
 
 	private RateLimitFilter filter(boolean enabled) {
-		return new RateLimitFilter(new RateLimitProperties(enabled, 2, 3), clock, JsonMapper.builder().build());
+		CorsConfiguration cors = new CorsConfiguration();
+		cors.setAllowedOrigins(List.of("http://localhost:5173"));
+		cors.setExposedHeaders(List.of("Retry-After", "X-RateLimit-Remaining"));
+		UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+		source.registerCorsConfiguration("/api/**", cors);
+		return new RateLimitFilter(new RateLimitProperties(enabled, 2, 3), clock, JsonMapper.builder().build(), source);
+	}
+
+	private MockHttpServletResponse sendFrom(RateLimitFilter filter, String origin) throws Exception {
+		MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/auth/login");
+		request.setRemoteAddr("10.0.0.9");
+		if (origin != null) {
+			request.addHeader("Origin", origin);
+		}
+		MockHttpServletResponse response = new MockHttpServletResponse();
+		filter.doFilter(request, response, new MockFilterChain());
+		return response;
+	}
+
+	@Test
+	void the429CarriesTheCorsHeadersForAnAllowedOriginOnly() throws Exception {
+		RateLimitFilter filter = filter(true);
+		sendFrom(filter, "http://localhost:5173");
+		sendFrom(filter, "http://localhost:5173");
+
+		MockHttpServletResponse allowed = sendFrom(filter, "http://localhost:5173");
+		assertThat(allowed.getStatus()).isEqualTo(429);
+		assertThat(allowed.getHeader("Access-Control-Allow-Origin")).isEqualTo("http://localhost:5173");
+		assertThat(allowed.getHeader("Access-Control-Expose-Headers")).isEqualTo("Retry-After, X-RateLimit-Remaining");
+		assertThat(allowed.getHeaders("Vary")).contains("Origin");
+
+		MockHttpServletResponse otherSite = sendFrom(filter, "https://evil.example");
+		assertThat(otherSite.getStatus()).isEqualTo(429);
+		assertThat(otherSite.getHeader("Access-Control-Allow-Origin")).isNull();
+		assertThat(otherSite.getHeader("Access-Control-Expose-Headers")).isNull();
+
+		MockHttpServletResponse noOrigin = sendFrom(filter, null);
+		assertThat(noOrigin.getStatus()).isEqualTo(429);
+		assertThat(noOrigin.getHeader("Access-Control-Allow-Origin")).isNull();
 	}
 
 	private MockHttpServletResponse send(RateLimitFilter filter, String method, String path, String ip)

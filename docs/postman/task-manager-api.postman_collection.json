@@ -874,7 +874,7 @@
             "url": "{{baseUrl}}/api/projects/{{projectId}}",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Hijacked\"\n}",
+              "raw": "{\n  \"name\": \"Hijacked\",\n  \"version\": {{currentVersion}}\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -961,7 +961,7 @@
             "url": "{{baseUrl}}/api/projects/{{projectId}}",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Website v2\"\n}",
+              "raw": "{\n  \"name\": \"Website v2\",\n  \"version\": {{currentVersion}}\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1122,7 +1122,7 @@
             "url": "{{baseUrl}}/api/projects/{{projectId}}",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Too late\"\n}",
+              "raw": "{\n  \"name\": \"Too late\",\n  \"version\": {{currentVersion}}\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1395,7 +1395,7 @@
             "url": "{{baseUrl}}/api/tasks/{{taskId}}/status",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"status\": \"IN_PROGRESS\"\n}",
+              "raw": "{\n  \"status\": \"IN_PROGRESS\",\n  \"version\": {{currentVersion}}\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1433,7 +1433,7 @@
             "url": "{{baseUrl}}/api/tasks/{{taskId}}",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"title\": \"Renamed\"\n}",
+              "raw": "{\n  \"title\": \"Renamed\",\n  \"version\": {{currentVersion}}\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1471,7 +1471,7 @@
             "url": "{{baseUrl}}/api/tasks/{{otherTaskId}}/status",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"status\": \"DONE\"\n}",
+              "raw": "{\n  \"status\": \"DONE\",\n  \"version\": {{currentVersion}}\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1636,7 +1636,7 @@
             "url": "{{baseUrl}}/api/tasks/{{taskId}}",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"assigneeId\": null,\n  \"dueDate\": null\n}",
+              "raw": "{\n  \"assigneeId\": null,\n  \"dueDate\": null,\n  \"version\": {{currentVersion}}\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1675,7 +1675,7 @@
             "url": "{{baseUrl}}/api/tasks/{{taskId}}/status",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"status\": \"DONE\"\n}",
+              "raw": "{\n  \"status\": \"DONE\",\n  \"version\": {{currentVersion}}\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1965,6 +1965,45 @@
                 "exec": [
                   "pm.test('status 400', () => pm.response.to.have.status(400));",
                   "pm.test('version field error', () => pm.expect(pm.response.json().fieldErrors).to.have.property('version'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Owner: leave the version out (400)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/tasks/{{lockTaskId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Overwrite without looking\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// D-44: the version is required, so there is no \"last write wins\" path.",
+                  "pm.test('status 400', () => pm.response.to.have.status(400));",
+                  "pm.test('version is required', () => pm.expect(pm.response.json().fieldErrors.version).to.eql('must not be null'));"
                 ]
               }
             }
@@ -2503,6 +2542,31 @@
           ]
         }
       ]
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// D-44: every PATCH sends the version of the item it last saw. Requests that use {{currentVersion}}",
+          "// get the latest version this run has seen for the task or project in their URL (0 if none yet).",
+          "const ids = pm.variables.replaceIn(pm.request.url.toString()).match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g);",
+          "if (ids) pm.variables.set('currentVersion', pm.collectionVariables.get('version:' + ids[0]) ?? 0);"
+        ]
+      }
+    },
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Remember the latest version of every task and project the API returns (used by {{currentVersion}}).",
+          "let body; try { body = pm.response.json(); } catch (e) { body = null; }",
+          "if (body && body.id && typeof body.version === 'number') pm.collectionVariables.set('version:' + body.id, body.version);"
+        ]
+      }
     }
   ]
 }

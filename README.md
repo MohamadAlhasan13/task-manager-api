@@ -99,12 +99,12 @@ Checks run in this order: **404** if the project doesn't exist or you aren't a m
 | `GET /api/projects/{id}/tasks` | Member | 200 one page of tasks (query below) |
 | `GET /api/tasks/{id}` | Member | 200 |
 | `PATCH /api/tasks/{id}` | Owner | 200. Only the fields sent change; `null` clears `description`, `assigneeId` or `dueDate` |
-| `PATCH /api/tasks/{id}/status` `{ status, version? }` | Owner or the assignee | 200. Any status can change to any other |
+| `PATCH /api/tasks/{id}/status` `{ status, version }` | Owner or the assignee | 200. Any status can change to any other |
 | `DELETE /api/tasks/{id}` | Owner | 204. The task's comments are deleted with it |
 
 The assignee must be a member of the project (400 otherwise). A task is `overdue` when its due date is before today (UTC) and it isn't `DONE`. Tasks follow the same 404 → 409 → 403 order as projects: an outsider gets 404 "Task not found", and tasks of an archived project are read-only.
 
-**Concurrent edits (optimistic locking, D-43):** tasks and projects return a `version` that goes up on every change. Send it back as `version` in `PATCH /api/tasks/{id}`, `PATCH /api/tasks/{id}/status` or `PATCH /api/projects/{id}`. If someone else changed the item since you loaded it, you get **409** "This task was changed by someone else. Reload it and try again." and nothing is overwritten. Without `version` the request still works. Hibernate's `@Version` check also stops two overlapping requests from overwriting each other, and removing a member increases the version of the tasks that get unassigned. Background: [optimistic locking evaluation](docs/design/09-optimistic-locking.md).
+**Concurrent edits (optimistic locking, D-43, D-44):** tasks and projects return a `version` that goes up on every change. Send it back as `version` (required) in `PATCH /api/tasks/{id}`, `PATCH /api/tasks/{id}/status` or `PATCH /api/projects/{id}`. If someone else changed the item since you loaded it, you get **409** "This task was changed by someone else. Reload it and try again." and nothing is overwritten. Leaving `version` out is a 400, so no request can skip the check. Hibernate's `@Version` check also stops two overlapping requests from overwriting each other, and removing a member increases the version of the tasks that get unassigned. Background: [optimistic locking evaluation](docs/design/09-optimistic-locking.md).
 
 **List query:** `q` (title contains, ignoring case), `status`, `priority`, `assigneeId` (a user id or `none`), `page` (from 0), `size` (1–100, default 20), `sort` (`createdAt` or `dueDate`, then `,asc` or `,desc`; default `createdAt,desc`). Filters combine, and tasks without a due date always come last. The response is `{ content, page, size, totalElements, totalPages }`. Invalid values get a 400.
 
@@ -171,7 +171,7 @@ Other platforms: set the same variables (`SPRING_PROFILES_ACTIVE=prod`, `DB_URL`
 - `TaskFlowIntegrationTest`: owner, member and outsider over real HTTP on PostgreSQL, plus search, combined filters, sorting with tasks without a due date last, paging without overlaps, and comments deleted with their task.
 - `CommentServiceTest`, `DashboardServiceTest`, `CommentAndDashboardControllerTest`: comment rules and validation, status counts with zeros, "today" in UTC, the 50-task limit with totals.
 - `CommentDashboardIntegrationTest`: comments from owner and member oldest first, outsiders, archived projects, and dashboard numbers checked against tasks in PostgreSQL (including 60 overdue tasks: 50 listed, total 60).
-- `OptimisticLockingIntegrationTest`: a stale screen gets 409 and the newer change is kept, requests without `version` still work, removing a member increases the version, stale project edits, and two overlapping transactions on the same task (the second fails instead of overwriting).
+- `OptimisticLockingIntegrationTest`: a stale screen gets 409 and the newer change is kept, requests without `version` are rejected with 400, removing a member increases the version, stale project edits, and two overlapping transactions on the same task (the second fails instead of overwriting).
 - `EntityMappingTest`: saves and reloads every entity (generated ids and timestamps, enums stored as text, date-only due dates, the composite member key, email normalization). Its startup also runs Hibernate's schema validation.
 
 The integration tests use a throwaway PostgreSQL container (Testcontainers), so they need Docker and are skipped when Docker isn't running. CI always runs them.
@@ -206,7 +206,7 @@ Every error uses the same JSON body:
 - Secrets come from environment variables only. Never commit `.env`.
 - Stateless: no sessions and no CSRF tokens. JWTs are sent in the `Authorization` header.
 - Passwords are hashed with BCrypt (`PasswordEncoder` bean).
-- CORS allows only `FRONTEND_ORIGIN`. A `*` wildcard is refused at startup.
+- CORS allows only `FRONTEND_ORIGIN`. A `*` wildcard is refused at startup. `Retry-After`, `X-RateLimit-Limit`, `X-RateLimit-Remaining` and `Location` are exposed to the frontend, and the rate limiter's own 429 carries the CORS headers too, so the browser shows it instead of hiding it (D-45).
 - **Rate limiting** (`RateLimitFilter`, D-41): per client IP and per minute, 20 register/login requests and 300 other `/api` requests by default (`RATE_LIMIT_AUTH_PER_MINUTE`, `RATE_LIMIT_API_PER_MINUTE`, `RATE_LIMIT_ENABLED`). Over the limit the API answers 429 with `Retry-After`. It runs before Spring Security, so floods never reach JWT checks or BCrypt. `/api/health` and CORS preflights are not counted. The tests turn it off (`src/test/resources/application.properties`) except in the rate-limit tests.
 - **Security headers** (D-42): `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'`, `Referrer-Policy: no-referrer`, plus Spring Security's `X-Content-Type-Options`, `X-Frame-Options: DENY`, `Cache-Control: no-store`, and HSTS on HTTPS requests.
 - **Client IP behind a proxy** (D-46): production uses Tomcat's `RemoteIpValve` (`forward-headers-strategy: native`), which trusts `X-Forwarded-For` only from internal proxy addresses and takes the address the proxy added, so a client can't fake its IP to get around the rate limit.

@@ -97,11 +97,19 @@ class OptimisticLockingIntegrationTest {
 	}
 
 	@Test
-	void withoutAVersionTheRequestStillWorks() throws Exception {
-		Response saved = api.patch("/api/tasks/" + taskId, "{\"priority\":\"HIGH\"}", owner);
-		assertThat(saved.status()).isEqualTo(200);
-		assertThat(saved.json().get("version").asLong()).isEqualTo(1);
-		assertThat(api.get("/api/tasks/" + taskId, bob).json().get("version").asLong()).isEqualTo(1);
+	void everyChangeWithoutAVersionIsRejectedAndChangesNothing() throws Exception {
+		// D-44: no "last write wins" path is left, so a client can't overwrite someone's change by
+		// leaving the version out.
+		for (Response missing : new Response[] {
+				api.patch("/api/tasks/" + taskId, "{\"priority\":\"HIGH\"}", owner),
+				api.patch("/api/tasks/" + taskId + "/status", "{\"status\":\"DONE\"}", bob),
+				api.patch("/api/projects/" + projectId, "{\"name\":\"Renamed\"}", owner) }) {
+			assertThat(missing.status()).as(missing.body()).isEqualTo(400);
+			assertThat(missing.json().get("fieldErrors").get("version").asString()).isEqualTo("must not be null");
+		}
+		assertThat(row()).containsEntry("status", "TODO").containsEntry("version", 0L);
+		assertThat(api.get("/api/tasks/" + taskId, owner).json().get("priority").asString()).isEqualTo("MEDIUM");
+		assertThat(api.get("/api/projects/" + projectId, owner).json().get("name").asString()).isEqualTo("Website");
 	}
 
 	@Test

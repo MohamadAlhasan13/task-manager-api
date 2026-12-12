@@ -77,7 +77,7 @@ public class ProjectService {
 	public ProjectResponse update(UUID projectId, UUID userId, UpdateProjectRequest request) {
 		ProjectAccess.Access a = access.requireOwnerToChange(projectId, userId);
 		Project project = a.project();
-		if (request.version() != null && request.version() != project.getVersion()) {
+		if (request.version() != project.getVersion()) { // required by the request validation, D-44
 			throw new ConflictException(PROJECT_CHANGED); // optimistic locking, D-43
 		}
 		if (request.name() != null) {
