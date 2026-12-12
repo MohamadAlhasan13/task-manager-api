@@ -206,7 +206,7 @@ Every error uses the same JSON body:
 - Secrets come from environment variables only. Never commit `.env`.
 - Stateless: no sessions and no CSRF tokens. JWTs are sent in the `Authorization` header.
 - Passwords are hashed with BCrypt (`PasswordEncoder` bean).
-- CORS allows only `FRONTEND_ORIGIN`. A `*` wildcard is refused at startup.
+- CORS allows only `FRONTEND_ORIGIN`. A `*` wildcard is refused at startup. `Retry-After`, `X-RateLimit-Limit`, `X-RateLimit-Remaining` and `Location` are exposed to the frontend, and the rate limiter's own 429 carries the CORS headers too, so the browser shows it instead of hiding it (D-45).
 - **Rate limiting** (`RateLimitFilter`, D-41): per client IP and per minute, 20 register/login requests and 300 other `/api` requests by default (`RATE_LIMIT_AUTH_PER_MINUTE`, `RATE_LIMIT_API_PER_MINUTE`, `RATE_LIMIT_ENABLED`). Over the limit the API answers 429 with `Retry-After`. It runs before Spring Security, so floods never reach JWT checks or BCrypt. `/api/health` and CORS preflights are not counted. The tests turn it off (`src/test/resources/application.properties`) except in the rate-limit tests.
 - **Security headers** (D-42): `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'`, `Referrer-Policy: no-referrer`, plus Spring Security's `X-Content-Type-Options`, `X-Frame-Options: DENY`, `Cache-Control: no-store`, and HSTS on HTTPS requests.
 - What is still needed before a real deployment is listed in [docs/security-checklist.md](docs/security-checklist.md).
