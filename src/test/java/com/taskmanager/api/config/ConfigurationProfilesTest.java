@@ -51,6 +51,9 @@ class ConfigurationProfilesTest {
 		assertThat(prod.get("spring.datasource.password")).hasToString("${DB_PASSWORD}");
 		assertThat(prod.get("app.cors.allowed-origins")).hasToString("${FRONTEND_ORIGIN}");
 		assertThat(prod.get("app.jwt.secret")).hasToString("${JWT_SECRET}");
+		// D-46: Tomcat's RemoteIpValve, not Spring's ForwardedHeaderFilter, which trusts the client's
+		// own left-most X-Forwarded-For value (see ForwardedClientIpIntegrationTest).
+		assertThat(prod.get("server.forward-headers-strategy")).hasToString("native");
 	}
 
 	private static Map<String, Object> load(String file) throws IOException {
