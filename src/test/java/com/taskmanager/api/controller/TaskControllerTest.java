@@ -3,6 +3,7 @@ package com.taskmanager.api.controller;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -125,7 +126,7 @@ class TaskControllerTest {
 	void patchTellsALeftOutFieldFromAnExplicitNull() throws Exception {
 		when(taskService.update(eq(TASK_ID), eq(ME), any())).thenReturn(TASK);
 
-		mockMvc.perform(json(patch("/api/tasks/" + TASK_ID), "{\"assigneeId\":null,\"title\":\" New \"}"))
+		mockMvc.perform(json(patch("/api/tasks/" + TASK_ID), "{\"assigneeId\":null,\"title\":\" New \",\"version\":0}"))
 				.andExpect(status().isOk());
 
 		ArgumentCaptor<UpdateTaskRequest> sent = ArgumentCaptor.forClass(UpdateTaskRequest.class);
@@ -142,7 +143,7 @@ class TaskControllerTest {
 
 	@Test
 	void patchRejectsABlankTitle() throws Exception {
-		mockMvc.perform(json(patch("/api/tasks/" + TASK_ID), "{\"title\":\" \"}"))
+		mockMvc.perform(json(patch("/api/tasks/" + TASK_ID), "{\"title\":\" \",\"version\":0}"))
 				.andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.fieldErrors.title").value("must not be blank"));
 	}
@@ -150,12 +151,12 @@ class TaskControllerTest {
 	@Test
 	void statusChangeNeedsAValidStatusAndPassesItOn() throws Exception {
 		mockMvc.perform(json(patch("/api/tasks/" + TASK_ID + "/status"), "{}")).andExpect(status().isBadRequest());
-		mockMvc.perform(json(patch("/api/tasks/" + TASK_ID + "/status"), "{\"status\":\"BLOCKED\"}"))
+		mockMvc.perform(json(patch("/api/tasks/" + TASK_ID + "/status"), "{\"status\":\"BLOCKED\",\"version\":0}"))
 				.andExpect(status().isBadRequest());
 
-		when(taskService.changeStatus(TASK_ID, ME, TaskStatus.DONE, null))
+		when(taskService.changeStatus(TASK_ID, ME, TaskStatus.DONE, 0L))
 				.thenThrow(new ForbiddenException("Only the project owner or the assignee can change the status"));
-		mockMvc.perform(json(patch("/api/tasks/" + TASK_ID + "/status"), "{\"status\":\"DONE\"}"))
+		mockMvc.perform(json(patch("/api/tasks/" + TASK_ID + "/status"), "{\"status\":\"DONE\",\"version\":0}"))
 				.andExpect(status().isForbidden())
 				.andExpect(jsonPath("$.message").value("Only the project owner or the assignee can change the status"));
 	}
@@ -173,6 +174,22 @@ class TaskControllerTest {
 		mockMvc.perform(json(patch("/api/tasks/" + TASK_ID), "{\"title\":\"x\",\"version\":-1}"))
 				.andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.fieldErrors.version").exists());
+	}
+
+	@Test
+	void bothTaskChangesNeedTheVersion() throws Exception {
+		// D-44: leaving the version out would skip the conflict check, so it is a 400.
+		mockMvc.perform(json(patch("/api/tasks/" + TASK_ID + "/status"), "{\"status\":\"DONE\"}"))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.fieldErrors.version").value("must not be null"));
+		mockMvc.perform(json(patch("/api/tasks/" + TASK_ID), "{\"title\":\"x\"}"))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.fieldErrors.version").value("must not be null"));
+		mockMvc.perform(json(patch("/api/tasks/" + TASK_ID), "{\"title\":\"x\",\"version\":null}"))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.fieldErrors.version").value("must not be null"));
+		verify(taskService, never()).update(any(), any(), any());
+		verify(taskService, never()).changeStatus(any(), any(), any(), anyLong());
 	}
 
 	@Test

@@ -55,6 +55,18 @@ public class ApiClient {
 		return send("PATCH", path, body, as.token());
 	}
 
+	/**
+	 * PATCH with the item's current {@code version} added to the body, as a client that has just loaded
+	 * the item sends it (the version is required, D-44). The version is read as {@code as}; when that user
+	 * can't see the item, 0 is sent, since the 404 and 403 checks come before the version check.
+	 */
+	public Response patchCurrent(String path, String body, Session as) throws Exception {
+		Response current = get(path.replaceFirst("/status$", ""), as);
+		long version = current.status() == 200 ? current.json().get("version").asLong() : 0;
+		String rest = body.substring(1).strip();
+		return patch(path, "{\"version\":" + version + (rest.equals("}") ? "}" : "," + rest), as);
+	}
+
 	public Response delete(String path, Session as) throws Exception {
 		return send("DELETE", path, null, as.token());
 	}
