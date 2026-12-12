@@ -1,0 +1,18 @@
+# Weekly pull requests for outdated or vulnerable dependencies (production security checklist).
+# Security alerts themselves are switched on in the repository settings (Settings > Code security).
+version: 2
+updates:
+  - package-ecosystem: maven
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    target-branch: develop
+    groups:
+      spring-boot:
+        patterns: ["org.springframework.boot:*"]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    target-branch: develop
