@@ -39,6 +39,8 @@ Flyway migrations in `src/main/resources/db/migration` create the schema when th
 | `V3__create_tasks.sql` | `tasks` |
 | `V4__create_comments.sql` | `comments` |
 | `V5__enable_row_level_security.sql` | Row-level security with no policies, which blocks Supabase's public Data API |
+| `V6__add_version_columns.sql` | `version` on `projects` and `tasks` (optimistic locking, D-43) |
+| `V7__comment_edits.sql` | `version` and `edited_at` on `comments` (D-48) |
 
 Hibernate only validates the schema (`ddl-auto: validate`) and never changes it. Applied migrations are never edited; a change goes in a new `V<n>__...sql` file. Tables, constraints and indexes are described in [docs/design/03-erd.md](docs/design/03-erd.md).
 
@@ -57,8 +59,10 @@ The local profile reads `LOCAL_DB_*` rather than `DB_*`. A machine-wide `DB_PASS
    ```
    ./mvnw spring-boot:run
    ```
-   Use `PORT=8081` if something else already uses 8080.
+   If something else already uses port 8080, pick another one: `PORT=8081 ./mvnw spring-boot:run` (bash) or `$env:PORT=8081; ./mvnw spring-boot:run` (PowerShell).
 3. Check it: `GET http://localhost:8080/api/health` returns `{"status":"UP",...}`. Any other `/api/**` URL returns 401 with a JSON error.
+4. **With the frontend:** in `task-manager-web`, `npm run seed:demo` fills this database with demo accounts and projects through the API, and `npm run dev:api` starts the screens against it (see the frontend README, "Running against the real API"). The local profile already allows the dev server's origin, `http://localhost:5173`.
+5. **Start over:** `docker compose down -v` deletes the local data; the next start of the API creates the schema again.
 
 ## Authentication
 | Endpoint | Body | Result |
@@ -125,7 +129,7 @@ The assignee must be a member of the project (400 otherwise). A task is `overdue
 - Authors can edit and delete their own comments, nobody else's (D-48). Comments are deleted together with their task. An outsider gets 404, and archived projects stay readable.
 
 ## Running against Supabase
-The `prod` profile connects to Supabase PostgreSQL. Flyway creates the schema (V1–V5) on the first start.
+The `prod` profile connects to Supabase PostgreSQL. Flyway creates the schema (all migrations, V1–V7) on the first start.
 
 1. **Create a project** at [supabase.com/dashboard](https://supabase.com/dashboard) (Free plan is enough). Save the database password; Supabase shows it only once (it can be reset later under Connect).
 2. **Find the connection details:** click **Connect** at the top of the project → **Direct** (Connection string) → **Session pooler**. Use the session pooler: it works on IPv4 networks and supports prepared statements. The transaction pooler (port 6543) does not.
@@ -148,7 +152,7 @@ The `prod` profile connects to Supabase PostgreSQL. Flyway creates the schema (V
 Other platforms: set the same variables (`SPRING_PROFILES_ACTIVE=prod`, `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `FRONTEND_ORIGIN`, `JWT_SECRET`) in the environment and run the jar.
 
 ## Postman
-- `docs/postman/task-manager-api.postman_collection.json`: 64 requests in 5 folders (health, auth, projects and members, tasks, comments and dashboard). Run the folders in order; each run registers fresh users, so it can be repeated against the same database.
+- `docs/postman/task-manager-api.postman_collection.json`: 90 requests in 6 folders (health, auth, projects and members, tasks, optimistic locking, comments and dashboard). Run the folders in order; each run registers fresh users, so it can be repeated against the same database.
 - `docs/postman/local.postman_environment.json`: `baseUrl = http://localhost:8081`. Select it in Postman, or edit `baseUrl` for another address.
 - From the command line: `npx newman@6 run docs/postman/task-manager-api.postman_collection.json -e docs/postman/local.postman_environment.json`
 - CI runs the same collection with Newman on every push and PR, against a **throwaway local PostgreSQL** service container on the CI runner, **not Supabase** (see below). The Supabase run in the test results was a one-off manual check.
