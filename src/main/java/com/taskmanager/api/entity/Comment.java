@@ -10,11 +10,12 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import java.time.Instant;
 import java.util.UUID;
 import org.hibernate.Hibernate;
 
-/** A comment on a task (spec FR-10). Deleted together with its task. */
+/** A comment on a task (spec FR-10). Its author can edit or delete it (D-48). Deleted together with its task. */
 @Entity
 @Table(name = "comments")
 public class Comment {
@@ -36,6 +37,15 @@ public class Comment {
 
 	@Column(name = "created_at", nullable = false, updatable = false)
 	private Instant createdAt;
+
+	/** Null until the author first edits the comment (D-48). */
+	@Column(name = "edited_at")
+	private Instant editedAt;
+
+	/** Optimistic locking (D-43): Hibernate increases it on every update and refuses stale writes. */
+	@Version
+	@Column(nullable = false)
+	private long version;
 
 	protected Comment() {
 	}
@@ -71,6 +81,20 @@ public class Comment {
 
 	public Instant getCreatedAt() {
 		return createdAt;
+	}
+
+	public Instant getEditedAt() {
+		return editedAt;
+	}
+
+	public long getVersion() {
+		return version;
+	}
+
+	/** Replaces the text and records when it was edited. */
+	public void edit(String newBody) {
+		this.body = newBody;
+		this.editedAt = DbTime.now();
 	}
 
 	@Override

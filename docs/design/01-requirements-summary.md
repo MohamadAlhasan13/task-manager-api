@@ -43,6 +43,7 @@ There is no global administrator in V1.
 - Archived projects stay readable but can't be modified (including their tasks, members and comments) until the owner restores them.
 - New tasks start as **TODO**.
 - Deleting a task deletes its comments in the same transaction.
+- Members can edit and delete only their own comments, not other people's (the owner included) (D-48).
 - Non-members can't access any project data.
 - Timestamps are stored in UTC. Due dates are date-only. "Today" is the current UTC date.
 

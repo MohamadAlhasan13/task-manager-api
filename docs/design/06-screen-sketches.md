@@ -126,7 +126,7 @@ Board view (same filters)
 | Comments (2)                                                 |
 |  Alice · Dec 01 10:15                                        |
 |  Can you look at this today?                                 |
-|  Bob · Dec 01 11:02                                          |
+|  Bob · Dec 01 11:02 · edited               [Edit] [Delete]   |  (own comments only)
 |  On it.                                                      |
 |                                                              |
 |  [ Write a comment...                              ]         |

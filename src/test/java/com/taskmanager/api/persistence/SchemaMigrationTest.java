@@ -88,7 +88,7 @@ class SchemaMigrationTest {
 		List<String> versions = jdbc.queryForList(
 				"SELECT version FROM flyway_schema_history WHERE success ORDER BY installed_rank", String.class);
 
-		assertThat(versions).containsExactly("1", "2", "3", "4", "5", "6");
+		assertThat(versions).containsExactly("1", "2", "3", "4", "5", "6", "7");
 	}
 
 	@Test
@@ -102,6 +102,18 @@ class SchemaMigrationTest {
 				() -> jdbc.update("UPDATE projects SET version = -1 WHERE id = ?", projectId));
 		assertRejectedBy("ck_tasks_version_not_negative",
 				() -> jdbc.update("UPDATE tasks SET version = -1 WHERE id = ?", taskId));
+	}
+
+	@Test
+	void commentsStartAtVersionZeroUneditedAndRejectNegativeVersions() {
+		UUID ownerId = user("owner@example.com");
+		UUID commentId = comment(task(project(ownerId)), ownerId);
+
+		assertThat(jdbc.queryForObject("SELECT version FROM comments WHERE id = ?", Long.class, commentId)).isZero();
+		assertThat(jdbc.queryForObject("SELECT edited_at FROM comments WHERE id = ?", java.time.OffsetDateTime.class,
+				commentId)).isNull();
+		assertRejectedBy("ck_comments_version_not_negative",
+				() -> jdbc.update("UPDATE comments SET version = -1 WHERE id = ?", commentId));
 	}
 
 	// ---- users ----

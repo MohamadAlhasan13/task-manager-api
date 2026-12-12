@@ -95,6 +95,7 @@ Checks happen in the **service layer** on every request, in this order:
 | Create / edit / assign / delete task | ✅ | 403 | 403 | 404 |
 | Change task status | ✅ | ✅ | 403 | 404 |
 | Add comment | ✅ | ✅ | ✅ | 404 |
+| Edit / delete a comment | Own only (403) | Own only (403) | Own only (403) | 404 |
 
 Supabase Row Level Security is **not** used for this authorization (spec: don't rely on RLS alone). RLS is enabled with no policies only to block Supabase's public Data API.
 

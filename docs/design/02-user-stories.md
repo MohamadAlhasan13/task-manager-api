@@ -132,6 +132,12 @@ As a **member**, I want to add a comment to a task, so that I can discuss it.
 - AC2: Each comment shows the author's name and the time, oldest first.
 - AC3: Not allowed on archived projects (**409**).
 
+### US-18b Edit or delete my own comment (FR-10, D-48)
+As a **member**, I want to fix or remove a comment I wrote, so that the discussion stays correct.
+- AC1: Only the author can edit or delete a comment (**403** for everyone else, the owner included).
+- AC2: An edited comment shows that it was edited; editing needs the comment's current `version` (**409** if it changed since it was loaded).
+- AC3: Not allowed on archived projects (**409**).
+
 ### US-19 Project dashboard (FR-11)
 As a **member**, I want a dashboard for a project, so that I see its state at a glance.
 - AC1: Count of tasks for each status (TODO, IN_PROGRESS, DONE), including zeros.
