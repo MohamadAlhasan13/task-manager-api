@@ -107,15 +107,15 @@ class ProjectServiceTest {
 		when(access.requireOwnerToChange(project.getId(), owner.getId()))
 				.thenReturn(new ProjectAccess.Access(project, ProjectRole.OWNER));
 
-		service.update(project.getId(), owner.getId(), new UpdateProjectRequest("New name", null));
+		service.update(project.getId(), owner.getId(), new UpdateProjectRequest("New name", null, 0L));
 		assertThat(project.getName()).isEqualTo("New name");
 		assertThat(project.getDescription()).isEqualTo("Old description");
 
-		service.update(project.getId(), owner.getId(), new UpdateProjectRequest(null, "  New description "));
+		service.update(project.getId(), owner.getId(), new UpdateProjectRequest(null, "  New description ", 0L));
 		assertThat(project.getName()).isEqualTo("New name");
 		assertThat(project.getDescription()).isEqualTo("New description");
 
-		service.update(project.getId(), owner.getId(), new UpdateProjectRequest(null, ""));
+		service.update(project.getId(), owner.getId(), new UpdateProjectRequest(null, "", 0L));
 		assertThat(project.getDescription()).isNull();
 	}
 
@@ -141,7 +141,7 @@ class ProjectServiceTest {
 		UUID projectId = UUID.randomUUID();
 		when(access.requireOwnerToChange(any(), any())).thenThrow(new ForbiddenException("Only the project owner"));
 
-		assertThatThrownBy(() -> service.update(projectId, owner.getId(), new UpdateProjectRequest("X", null)))
+		assertThatThrownBy(() -> service.update(projectId, owner.getId(), new UpdateProjectRequest("X", null, 0L)))
 				.isInstanceOf(ForbiddenException.class);
 		verify(projects, never()).flush();
 	}

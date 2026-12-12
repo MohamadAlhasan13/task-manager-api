@@ -120,8 +120,8 @@ class CommentDashboardIntegrationTest {
 		createTask("{\"title\":\"No date\",\"assigneeId\":\"%s\"}".formatted(bob.id()));
 		String doneLate = createTask("{\"title\":\"Done late\",\"dueDate\":\"%s\",\"assigneeId\":\"%s\"}"
 				.formatted(TODAY.minusDays(3), bob.id()));
-		api.patch("/api/tasks/" + doneLate + "/status", "{\"status\":\"DONE\"}", bob);
-		api.patch("/api/tasks/" + late + "/status", "{\"status\":\"IN_PROGRESS\"}", bob);
+		api.patchCurrent("/api/tasks/" + doneLate + "/status", "{\"status\":\"DONE\"}", bob);
+		api.patchCurrent("/api/tasks/" + late + "/status", "{\"status\":\"IN_PROGRESS\"}", bob);
 
 		Response response = api.get("/api/projects/" + projectId + "/dashboard", bob);
 

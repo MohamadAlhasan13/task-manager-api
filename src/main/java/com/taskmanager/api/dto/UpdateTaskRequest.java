@@ -1,6 +1,7 @@
 package com.taskmanager.api.dto;
 
 import com.taskmanager.api.entity.TaskPriority;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
@@ -11,8 +12,8 @@ import java.util.UUID;
  * {@code PATCH /api/tasks/{id}} (owner only). Only the fields present in the JSON change:
  * a field that is left out stays as it is, and {@code null} clears {@code description},
  * {@code assigneeId} or {@code dueDate}. {@code title} and {@code priority} are required, so
- * {@code null} is rejected for them. The status has its own endpoint. {@code version} is optional:
- * the task's version the client last saw; if the task has changed since, the request gets 409 (D-43).
+ * {@code null} is rejected for them. The status has its own endpoint. {@code version} is required:
+ * the task's version the client last saw; if the task has changed since, the request gets 409 (D-43, D-44).
  *
  * <p>A class with setters rather than a record: Jackson calls a setter only when the property is in
  * the JSON (also for an explicit {@code null}), which is how "left out" and "null" are told apart.
@@ -32,6 +33,7 @@ public class UpdateTaskRequest {
 
 	private LocalDate dueDate;
 
+	@NotNull
 	@PositiveOrZero
 	private Long version;
 

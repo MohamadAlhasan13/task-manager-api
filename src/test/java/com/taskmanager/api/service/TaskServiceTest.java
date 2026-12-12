@@ -115,6 +115,7 @@ class TaskServiceTest {
 		verify(tasks, never()).saveAndFlush(any());
 
 		UpdateTaskRequest update = new UpdateTaskRequest();
+		update.setVersion(0L);
 		update.setAssigneeId(carol.getId());
 		assertThatThrownBy(() -> service.update(taskId, owner.getId(), update))
 				.isInstanceOf(BadRequestException.class);
@@ -128,6 +129,7 @@ class TaskServiceTest {
 		task.setAssignee(bob);
 
 		UpdateTaskRequest update = new UpdateTaskRequest();
+		update.setVersion(0L);
 		update.setPriority(TaskPriority.HIGH);
 		update.setDueDate(null);
 		update.setAssigneeId(null);
@@ -143,11 +145,13 @@ class TaskServiceTest {
 	@Test
 	void titleAndPriorityCantBeCleared() {
 		UpdateTaskRequest nullTitle = new UpdateTaskRequest();
+		nullTitle.setVersion(0L);
 		nullTitle.setTitle(null);
 		assertThatThrownBy(() -> service.update(taskId, owner.getId(), nullTitle))
 				.isInstanceOf(BadRequestException.class).hasMessageContaining("title");
 
 		UpdateTaskRequest nullPriority = new UpdateTaskRequest();
+		nullPriority.setVersion(0L);
 		nullPriority.setPriority(null);
 		assertThatThrownBy(() -> service.update(taskId, owner.getId(), nullPriority))
 				.isInstanceOf(BadRequestException.class).hasMessageContaining("priority");
@@ -164,18 +168,18 @@ class TaskServiceTest {
 		assertThatThrownBy(() -> service.delete(taskId, bob.getId())).isInstanceOf(ForbiddenException.class);
 		verify(tasks, never()).delete(any(Task.class));
 
-		assertThat(service.changeStatus(taskId, bob.getId(), TaskStatus.IN_PROGRESS).status())
+		assertThat(service.changeStatus(taskId, bob.getId(), TaskStatus.IN_PROGRESS, 0L).status())
 				.isEqualTo(TaskStatus.IN_PROGRESS);
-		assertThatThrownBy(() -> service.changeStatus(taskId, carol.getId(), TaskStatus.DONE))
+		assertThatThrownBy(() -> service.changeStatus(taskId, carol.getId(), TaskStatus.DONE, 0L))
 				.isInstanceOf(ForbiddenException.class).hasMessageContaining("owner or the assignee");
-		assertThat(service.changeStatus(taskId, owner.getId(), TaskStatus.TODO).status()).isEqualTo(TaskStatus.TODO);
+		assertThat(service.changeStatus(taskId, owner.getId(), TaskStatus.TODO, 0L).status()).isEqualTo(TaskStatus.TODO);
 	}
 
 	@Test
 	void anArchivedProjectIs409BeforeTheRoleCheck() {
 		project.setArchived(true);
 
-		assertThatThrownBy(() -> service.changeStatus(taskId, carol.getId(), TaskStatus.DONE))
+		assertThatThrownBy(() -> service.changeStatus(taskId, carol.getId(), TaskStatus.DONE, 0L))
 				.isInstanceOf(ConflictException.class);
 		assertThatThrownBy(() -> service.update(taskId, bob.getId(), new UpdateTaskRequest()))
 				.isInstanceOf(ConflictException.class);
@@ -244,7 +248,7 @@ class TaskServiceTest {
 	}
 
 	@Test
-	void theCurrentVersionOrNoVersionIsAccepted() {
+	void theCurrentVersionIsAccepted() {
 		ReflectionTestUtils.setField(task, "version", 4L);
 		UpdateTaskRequest edit = new UpdateTaskRequest();
 		edit.setTitle("Current view");
@@ -252,7 +256,6 @@ class TaskServiceTest {
 
 		assertThat(service.update(taskId, owner.getId(), edit).title()).isEqualTo("Current view");
 		assertThat(service.changeStatus(taskId, owner.getId(), TaskStatus.DONE, 4L).status()).isEqualTo(TaskStatus.DONE);
-		assertThat(service.changeStatus(taskId, owner.getId(), TaskStatus.TODO, null).status()).isEqualTo(TaskStatus.TODO);
 	}
 
 	@Test

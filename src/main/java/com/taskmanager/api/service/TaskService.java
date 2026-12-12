@@ -121,18 +121,12 @@ public class TaskService {
 		return mapper.toResponse(task);
 	}
 
-	/** The owner, or the member the task is assigned to (FR-07). Any status may change to any other. */
-	@Transactional
-	public TaskResponse changeStatus(UUID taskId, UUID userId, TaskStatus status) {
-		return changeStatus(taskId, userId, status, null);
-	}
-
 	/**
-	 * Like {@link #changeStatus(UUID, UUID, TaskStatus)}, but with the task {@code version} the client last
-	 * saw (optional, D-43).
+	 * The owner, or the member the task is assigned to (FR-07). Any status may change to any other.
+	 * {@code version} is the task version the client last saw (required, D-43, D-44).
 	 */
 	@Transactional
-	public TaskResponse changeStatus(UUID taskId, UUID userId, TaskStatus status, Long version) {
+	public TaskResponse changeStatus(UUID taskId, UUID userId, TaskStatus status, long version) {
 		Task task = load(taskId);
 		ProjectAccess.Access a = access.requireMember(task.getProject(), userId, TASK_NOT_FOUND).requireNotArchived();
 		boolean isAssignee = task.getAssignee() != null && task.getAssignee().getId().equals(userId);
@@ -219,12 +213,12 @@ public class TaskService {
 	}
 
 	/**
-	 * Optimistic locking, step 1 (D-43): if the client sent the version it last saw and the task has changed
-	 * since, refuse instead of overwriting the newer change. Step 2 is Hibernate's own {@code @Version} check
+	 * Optimistic locking, step 1 (D-43): if the task has changed since the version the client last saw,
+	 * refuse instead of overwriting the newer change. Every change request carries that version (D-44). Step 2 is Hibernate's own {@code @Version} check
 	 * when the update is written, which catches two requests that overlap on the server.
 	 */
-	private static void requireVersion(Task task, Long expectedVersion) {
-		if (expectedVersion != null && expectedVersion != task.getVersion()) {
+	private static void requireVersion(Task task, long expectedVersion) {
+		if (expectedVersion != task.getVersion()) {
 			throw new ConflictException(TASK_CHANGED);
 		}
 	}
