@@ -12,7 +12,7 @@ This list shows what the API already does and what must be done when it is deplo
 | Authorization | Every project, task and comment call checks membership and role in the service layer (404 → 409 → 403) | `ProjectAccess` |
 | Rate limiting | 20 register/login and 300 other requests per client IP per minute; 429 with `Retry-After` | `RateLimitFilter`, D-41 |
 | Security headers | CSP `default-src 'none'`, `Referrer-Policy: no-referrer`, `nosniff`, `X-Frame-Options: DENY`, `Cache-Control: no-store`, HSTS on HTTPS | `SecurityConfig`, D-42 |
-| CORS | Only `FRONTEND_ORIGIN`; `*` refused at startup; only the methods and headers the frontend uses | `SecurityConfig` |
+| CORS | Only `FRONTEND_ORIGIN`; `*` refused at startup; only the methods and headers the frontend uses. Exposes `Retry-After`, `X-RateLimit-*` and `Location`; the rate limiter's 429 gets CORS headers for that origin only | `SecurityConfig`, `RateLimitFilter`, D-45 |
 | Errors | No stack traces or exception messages in responses; 500 says only "Unexpected error" | `GlobalExceptionHandler` |
 | Configuration | `prod` takes every secret from required environment variables with no defaults | `application-prod.yml` |
 | Database | Supabase Data API roles have no table access; RLS on with no policies; SSL required | V5, D-14, D-39 |
