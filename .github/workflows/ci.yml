@@ -19,14 +19,26 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Set up JDK 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '21'
           cache: maven
+
+      # The Maven wrapper downloads Maven itself, and gives up on the first network error
+      # (run 48347981163 failed that way on unchanged code). Keep the download between runs,
+      # and retry it a few times before the build starts.
+      - name: Cache the Maven distribution
+        uses: actions/cache@v5
+        with:
+          path: ~/.m2/wrapper
+          key: maven-wrapper-${{ hashFiles('.mvn/wrapper/maven-wrapper.properties') }}
+
+      - name: Download Maven (with retries)
+        run: for i in 1 2 3 4; do ./mvnw -B -ntp --version && exit 0; echo "Attempt $i failed, retrying in $((i*10)) s"; sleep $((i*10)); done; exit 1
 
       # Compiles, runs all tests (Docker is available on ubuntu runners, so the
       # Testcontainers PostgreSQL test runs too) and packages the jar.
@@ -35,7 +47,7 @@ jobs:
 
       - name: Upload test reports
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: surefire-reports
           path: target/surefire-reports/
@@ -62,17 +74,29 @@ jobs:
           --health-cmd "pg_isready -U taskmanager -d taskmanager"
           --health-interval 5s --health-timeout 3s --health-retries 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Set up JDK 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '21'
           cache: maven
 
+      # The Maven wrapper downloads Maven itself, and gives up on the first network error
+      # (run 48347981163 failed that way on unchanged code). Keep the download between runs,
+      # and retry it a few times before the build starts.
+      - name: Cache the Maven distribution
+        uses: actions/cache@v5
+        with:
+          path: ~/.m2/wrapper
+          key: maven-wrapper-${{ hashFiles('.mvn/wrapper/maven-wrapper.properties') }}
+
+      - name: Download Maven (with retries)
+        run: for i in 1 2 3 4; do ./mvnw -B -ntp --version && exit 0; echo "Attempt $i failed, retrying in $((i*10)) s"; sleep $((i*10)); done; exit 1
+
       - name: Set up Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
           node-version: '22'
 
@@ -97,7 +121,7 @@ jobs:
 
       - name: Upload Newman report and API log
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: newman-report
           path: |
