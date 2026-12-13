@@ -6,10 +6,16 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 /**
@@ -18,8 +24,12 @@ import org.testcontainers.junit.jupiter.Testcontainers;
  * With the production setting ({@code forward-headers-strategy: native}) the right-most, proxy-added
  * address is used, so faking the header doesn't give a fresh limit. The test client connects from
  * 127.0.0.1, which Tomcat treats as a trusted proxy, like the platform's proxy in production.
+ * <p>
+ * The clock is fixed in the middle of a minute: the limiter counts per clock minute, so with the real
+ * clock a run that crossed a minute boundary started a fresh window and got 400 instead of 429
+ * (seen once in CI on the release PR).
  */
-@Import(TestcontainersConfiguration.class)
+@Import({ TestcontainersConfiguration.class, ForwardedClientIpIntegrationTest.FixedClock.class })
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
 		"server.forward-headers-strategy=native", "app.rate-limit.enabled=true", "app.rate-limit.auth-per-minute=2" })
 @Testcontainers(disabledWithoutDocker = true)
@@ -37,6 +47,17 @@ class ForwardedClientIpIntegrationTest {
 				.POST(HttpRequest.BodyPublishers.ofString("{}"))
 				.build();
 		return http.send(request, HttpResponse.BodyHandlers.discarding()).statusCode();
+	}
+
+	@TestConfiguration(proxyBeanMethods = false)
+	static class FixedClock {
+
+		@Bean
+		@Primary
+		Clock fixedClock() {
+			return Clock.fixed(Instant.parse("2026-12-13T10:00:30Z"), ZoneOffset.UTC);
+		}
+
 	}
 
 	@Test
