@@ -1,6 +1,39 @@
 # Build and test results
 
-Newest first. Each Phase 2 branch adds its results here.
+Newest first. Each phase adds its results here.
+
+# Phase 4 summary (integration)
+
+Date: 2026-12-13. Phase 4 connected the frontend to this API. Most of the work is in the frontend repo; its [Phase 4 report](https://github.com/MohamadAlhasan13/task-manager-web/blob/develop/docs/test-results.md) has the full story: the screen-by-screen check against the real API, the end-to-end tests, axe-core, and the problems found.
+
+**What changed here:** documentation only. No API code changed in Phase 4. Walking every screen against the API, and the end-to-end tests, found no backend bugs.
+
+| Branch / PR | What it added |
+|---|---|
+| `docs/run-with-frontend` (#31) | README: running with the frontend and its demo data, PowerShell port syntax, starting over; schema table up to V7; Postman counts (90 requests, 6 folders) |
+| `docs/permissions-table` (#32) | [docs/design/10-permissions.md](design/10-permissions.md): every endpoint, role, message and special case, what the screens show, and which tests cover each rule |
+| `docs/phase4-report` | This section, README status, decisions D-49 (how the e2e tests use this API) and D-50 (which API branch the frontend's CI uses; merge this repo's release PR first) |
+
+## Results on `develop`
+| Check | Result |
+|---|---|
+| `./mvnw -B -ntp clean verify` (unit and integration tests, Testcontainers PostgreSQL) | **239 passed**, 0 failed, 0 skipped |
+| Postman collection, Newman in CI | **90 requests, 175 assertions, 0 failures** |
+| Frontend end-to-end tests against this API (frontend CI, builds this repo's `develop`) | **11 passed**, axe-core 0 violations |
+| CI on `develop` | Build and test ✅, Newman ✅ |
+
+# Team lead review follow-ups (after Phase 3)
+
+Date: 2026-12-12. Each item on its own branch from `develop`, merged through a PR with green CI.
+
+| Item | Branch / PR |
+|---|---|
+| CI survives a failed Maven wrapper download | `fix/ci-maven-download` (#24) |
+| `version` required on every optimistic-locking change (D-44) | `feature/require-version` (#25) |
+| CORS for the rate limit headers and the 429 (D-45) | `fix/cors-rate-limit-headers` (#26) |
+| Production security concerns documented, client IP spoofing fixed (D-46) | `security/production-hardening` (#27) |
+| Team lead answers: restore archived projects, no ownership transfer, JWT 60 minutes (D-47) | `feature/unarchive-project` (#29) |
+| Team lead answer: authors edit and delete their own comments, V7 migration (D-48) | `feature/edit-delete-comments` (#30) |
 
 # Team lead review follow-ups (after Phase 2 approval)
 

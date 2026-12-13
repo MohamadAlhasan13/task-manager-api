@@ -4,14 +4,15 @@
 
 Spring Boot REST API for the Task Management System training project.
 
-**Status:** Phase 2 (backend) is complete and approved. The API covers every V1 requirement: registration and login with JWT, projects and members, tasks with status, priority, search and paging, comments and a project dashboard. It runs on Supabase PostgreSQL in the `prod` profile.
+**Status:** Phase 4 (integration) done, waiting for the team lead's review. The API covers every V1 requirement: registration and login with JWT, projects and members (archive and restore), tasks with status, priority, search and paging, comments (authors can edit and delete their own) and a project dashboard. The frontend runs against it, with end-to-end tests in its CI. It runs on Supabase PostgreSQL in the `prod` profile. Results: [docs/test-results.md](docs/test-results.md) · Permissions: [docs/design/10-permissions.md](docs/design/10-permissions.md).
 
 | Phase | Status |
 |---|---|
 | 1. Planning (design documents, starter projects) | ✅ Approved |
 | 2. Backend (migrations, Supabase, auth, authorization, project and task APIs, Postman) | ✅ Approved |
-| 3. Frontend (screens built against this API contract) | Next |
-| 4. Integration · 5. Quality · 6. Delivery · 7. AI | Planned |
+| 3. Frontend ([task-manager-web](https://github.com/MohamadAlhasan13/task-manager-web), screens built against this API contract) | ✅ Approved (review notes done) |
+| 4. Integration (frontend on this API, end-to-end tests, permissions table) | ✅ Done, waiting for review |
+| 5. Quality · 6. Delivery · 7. AI | Planned |
 
 ## Stack
 Java 21, Spring Boot 4.2 (Web MVC, Data JPA, Security, Validation), PostgreSQL (Supabase), Flyway, JUnit 5, Mockito, Testcontainers.
