@@ -96,7 +96,7 @@ jobs:
         run: for i in 1 2 3 4; do ./mvnw -B -ntp --version && exit 0; echo "Attempt $i failed, retrying in $((i*10)) s"; sleep $((i*10)); done; exit 1
 
       - name: Set up Node
-        uses: actions/setup-node@v5
+        uses: actions/setup-node@v7
         with:
           node-version: '22'
 
