@@ -3,11 +3,13 @@ package com.taskmanager.api.config;
 import com.taskmanager.api.security.JsonSecurityErrorHandler;
 import com.taskmanager.api.security.JwtConfig;
 import com.taskmanager.api.security.RateLimitConfig;
+import com.taskmanager.api.security.RateLimitFilter;
 import java.util.List;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -75,6 +77,10 @@ public class SecurityConfig {
 		config.setAllowedOrigins(allowedOrigins);
 		config.setAllowedMethods(List.of("GET", "POST", "PATCH", "DELETE", "OPTIONS"));
 		config.setAllowedHeaders(List.of("Authorization", "Content-Type"));
+		// Without this a browser hides every response header outside the CORS "safelist" from the
+		// frontend's JavaScript, so it couldn't read how long to wait after a 429 or where a new item is.
+		config.setExposedHeaders(List.of(HttpHeaders.RETRY_AFTER, RateLimitFilter.LIMIT_HEADER,
+				RateLimitFilter.REMAINING_HEADER, HttpHeaders.LOCATION));
 		config.setMaxAge(3600L);
 		UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
 		source.registerCorsConfiguration("/api/**", config);

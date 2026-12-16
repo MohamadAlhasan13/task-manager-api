@@ -30,7 +30,7 @@ Our `PATCH` only writes the fields that are sent, which already avoids this when
 
 PostgreSQL's default isolation (READ COMMITTED) doesn't prevent this, because neither transaction locks the row when it reads it.
 
-Comments are insert-only and member changes are inserts and deletes protected by the primary key, so they aren't affected.
+Member changes are inserts and deletes protected by the primary key, so they aren't affected. Comments were insert-only at first; since D-48 their authors can edit them, so comments got a `version` too (V7) and editing one requires it, like every other change.
 
 ## 2. Options
 
@@ -47,7 +47,7 @@ Comments are insert-only and member changes are inserts and deletes protected by
 1. **Migration `V6__add_version_columns.sql`**: `ALTER TABLE tasks ADD COLUMN version bigint NOT NULL DEFAULT 0;` and the same for `projects`.
 2. **Entities**: `@Version private long version;` on `Task` and `Project`. Hibernate then adds `AND version = ?` to every update and increases the number.
 3. **Responses**: `TaskResponse` and `ProjectResponse` get a `version` field.
-4. **Requests**: `PATCH /tasks/{id}`, `PATCH /tasks/{id}/status` and `PATCH /projects/{id}` accept an optional `version`. If it is sent and doesn't match the current one, the service throws a `ConflictException` before changing anything. Optional means existing clients and Postman requests keep working.
+4. **Requests**: `PATCH /tasks/{id}`, `PATCH /tasks/{id}/status` and `PATCH /projects/{id}` require a `version`. If it doesn't match the current one, the service throws a `ConflictException` before changing anything. (It was optional at first so existing clients kept working; the team lead's Phase 3 review made it required, D-44, so no request can skip the check.)
 5. **Errors**: `GlobalExceptionHandler` maps Spring's `ObjectOptimisticLockingFailureException` (case B) to the same 409, "This task was changed by someone else. Reload it and try again."
 6. **Frontend (Phase 3/4)**: keep `version` from the last response, send it with each edit, and on 409 show the message and reload the task.
 7. **Tests**: a service test for a stale version, an integration test with two users editing the same task (second gets 409, database keeps the first change), and a test that runs two transactions in parallel on the same row.

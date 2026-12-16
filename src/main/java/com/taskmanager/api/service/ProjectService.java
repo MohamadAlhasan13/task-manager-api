@@ -26,6 +26,8 @@ public class ProjectService {
 
 	static final String ALREADY_ARCHIVED = "Project is already archived";
 
+	static final String NOT_ARCHIVED = "Project is not archived";
+
 	static final String PROJECT_CHANGED = "This project was changed by someone else. Reload it and try again.";
 
 	private final ProjectRepository projects;
@@ -77,7 +79,7 @@ public class ProjectService {
 	public ProjectResponse update(UUID projectId, UUID userId, UpdateProjectRequest request) {
 		ProjectAccess.Access a = access.requireOwnerToChange(projectId, userId);
 		Project project = a.project();
-		if (request.version() != null && request.version() != project.getVersion()) {
+		if (request.version() != project.getVersion()) { // required by the request validation, D-44
 			throw new ConflictException(PROJECT_CHANGED); // optimistic locking, D-43
 		}
 		if (request.name() != null) {
@@ -90,11 +92,27 @@ public class ProjectService {
 		return mapper.toResponse(project, a.role());
 	}
 
-	/** Archived projects stay readable but can't be changed (business rules). No un-archive in V1. */
+	/** Archived projects stay readable but can't be changed until the owner restores them (business rules). */
 	@Transactional
 	public ProjectResponse archive(UUID projectId, UUID userId) {
 		ProjectAccess.Access a = access.requireOwnerToChange(projectId, userId, ALREADY_ARCHIVED);
 		a.project().setArchived(true);
+		projects.flush();
+		return mapper.toResponse(a.project(), a.role());
+	}
+
+	/**
+	 * Restores an archived project so it can be changed again (decision D-47). Same order of checks as
+	 * {@link #archive}: 404 for outsiders, 409 if it isn't archived, then 403 for members.
+	 */
+	@Transactional
+	public ProjectResponse unarchive(UUID projectId, UUID userId) {
+		ProjectAccess.Access a = access.requireMember(projectId, userId);
+		if (!a.project().isArchived()) {
+			throw new ConflictException(NOT_ARCHIVED);
+		}
+		a.requireOwner();
+		a.project().setArchived(false);
 		projects.flush();
 		return mapper.toResponse(a.project(), a.role());
 	}

@@ -14,6 +14,8 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.filter.OncePerRequestFilter;
 import tools.jackson.databind.ObjectMapper;
 
@@ -31,10 +33,19 @@ import tools.jackson.databind.ObjectMapper;
  * several instances the limit applies per instance; a shared store (for example Redis) or the
  * hosting platform's limiter would be needed then. Runs before Spring Security, so rejected
  * requests never reach JWT checks or BCrypt.
+ * <p>
+ * Because it runs before Spring Security, its own 429 would also skip Spring's CORS filter. A browser
+ * then hides the whole response and the frontend sees a network error instead of "try again in N
+ * seconds". So the 429 gets the CORS headers here, from the same {@link CorsConfigurationSource}, and
+ * only for an allowed origin. Every other response gets them from Spring Security as usual.
  */
 public class RateLimitFilter extends OncePerRequestFilter {
 
 	static final String MESSAGE = "Too many requests, please try again later";
+
+	public static final String LIMIT_HEADER = "X-RateLimit-Limit";
+
+	public static final String REMAINING_HEADER = "X-RateLimit-Remaining";
 
 	private static final long WINDOW_MILLIS = 60_000;
 
@@ -44,14 +55,18 @@ public class RateLimitFilter extends OncePerRequestFilter {
 
 	private final ObjectMapper objectMapper;
 
+	private final CorsConfigurationSource corsConfigurationSource;
+
 	private final Map<String, Window> windows = new ConcurrentHashMap<>();
 
 	private final AtomicLong lastCleanup = new AtomicLong();
 
-	public RateLimitFilter(RateLimitProperties properties, Clock clock, ObjectMapper objectMapper) {
+	public RateLimitFilter(RateLimitProperties properties, Clock clock, ObjectMapper objectMapper,
+			CorsConfigurationSource corsConfigurationSource) {
 		this.properties = properties;
 		this.clock = clock;
 		this.objectMapper = objectMapper;
+		this.corsConfigurationSource = corsConfigurationSource;
 	}
 
 	@Override
@@ -77,9 +92,10 @@ public class RateLimitFilter extends OncePerRequestFilter {
 				(k, current) -> current == null || current.start != windowStart ? new Window(windowStart) : current);
 		long used = window.count.incrementAndGet();
 
-		response.setHeader("X-RateLimit-Limit", Integer.toString(limit));
-		response.setHeader("X-RateLimit-Remaining", Long.toString(Math.max(0, limit - used)));
+		response.setHeader(LIMIT_HEADER, Integer.toString(limit));
+		response.setHeader(REMAINING_HEADER, Long.toString(Math.max(0, limit - used)));
 		if (used > limit) {
+			addCorsHeaders(request, response);
 			long retryAfterSeconds = Math.max(1, (windowStart + WINDOW_MILLIS - now + 999) / 1000);
 			response.setHeader(HttpHeaders.RETRY_AFTER, Long.toString(retryAfterSeconds));
 			response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
@@ -89,6 +105,21 @@ public class RateLimitFilter extends OncePerRequestFilter {
 			return;
 		}
 		chain.doFilter(request, response);
+	}
+
+	/** The CORS headers Spring Security would have added, for an allowed {@code Origin} only. */
+	private void addCorsHeaders(HttpServletRequest request, HttpServletResponse response) {
+		String origin = request.getHeader(HttpHeaders.ORIGIN);
+		CorsConfiguration cors = origin == null ? null : corsConfigurationSource.getCorsConfiguration(request);
+		String allowed = cors == null ? null : cors.checkOrigin(origin);
+		if (allowed == null) {
+			return;
+		}
+		response.setHeader(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN, allowed);
+		response.addHeader(HttpHeaders.VARY, HttpHeaders.ORIGIN);
+		if (cors.getExposedHeaders() != null && !cors.getExposedHeaders().isEmpty()) {
+			response.setHeader(HttpHeaders.ACCESS_CONTROL_EXPOSE_HEADERS, String.join(", ", cors.getExposedHeaders()));
+		}
 	}
 
 	private static boolean isAuthRequest(HttpServletRequest request) {

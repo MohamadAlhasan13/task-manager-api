@@ -23,6 +23,10 @@ import org.springframework.test.web.servlet.MockMvc;
 		"app.rate-limit.auth-per-minute=1", "app.rate-limit.api-per-minute=2" })
 class RateLimitWebTest {
 
+	private static final String FRONTEND = "http://localhost:5173";
+
+	private static final String EXPOSED = "Retry-After, X-RateLimit-Limit, X-RateLimit-Remaining, Location";
+
 	@Autowired
 	private MockMvc mockMvc;
 
@@ -42,6 +46,38 @@ class RateLimitWebTest {
 		mockMvc.perform(get("/api/projects").with(ip("10.1.0.2"))).andExpect(status().isUnauthorized());
 		mockMvc.perform(get("/api/projects").with(ip("10.1.0.2"))).andExpect(status().isUnauthorized());
 		mockMvc.perform(get("/api/projects").with(ip("10.1.0.2"))).andExpect(status().isTooManyRequests());
+	}
+
+	@Test
+	void aBrowserCanReadThe429AndHowLongToWait() throws Exception {
+		// Without CORS headers on the 429, the browser would hide the whole response from the
+		// frontend, and without Expose-Headers it couldn't read Retry-After.
+		mockMvc.perform(post("/api/auth/login").with(ip("10.1.0.4")).header("Origin", FRONTEND)
+				.contentType(MediaType.APPLICATION_JSON).content("{}"));
+		mockMvc.perform(post("/api/auth/login").with(ip("10.1.0.4")).header("Origin", FRONTEND)
+				.contentType(MediaType.APPLICATION_JSON).content("{}"))
+				.andExpect(status().isTooManyRequests())
+				.andExpect(header().string("Access-Control-Allow-Origin", FRONTEND))
+				.andExpect(header().string("Access-Control-Expose-Headers", EXPOSED))
+				.andExpect(header().exists("Retry-After"));
+	}
+
+	@Test
+	void normalResponsesExposeTheRateLimitHeadersToo() throws Exception {
+		mockMvc.perform(get("/api/projects").with(ip("10.1.0.5")).header("Origin", FRONTEND))
+				.andExpect(status().isUnauthorized())
+				.andExpect(header().string("Access-Control-Allow-Origin", FRONTEND))
+				.andExpect(header().string("Access-Control-Expose-Headers", EXPOSED))
+				.andExpect(header().string("X-RateLimit-Remaining", "1"));
+	}
+
+	@Test
+	void anotherSiteGetsNoCorsHeadersOnThe429() throws Exception {
+		mockMvc.perform(post("/api/auth/login").with(ip("10.1.0.6")).contentType(MediaType.APPLICATION_JSON).content("{}"));
+		mockMvc.perform(post("/api/auth/login").with(ip("10.1.0.6")).header("Origin", "https://evil.example")
+				.contentType(MediaType.APPLICATION_JSON).content("{}"))
+				.andExpect(status().isTooManyRequests())
+				.andExpect(header().doesNotExist("Access-Control-Allow-Origin"));
 	}
 
 	@Test

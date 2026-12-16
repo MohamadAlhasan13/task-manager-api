@@ -68,7 +68,7 @@ New / Edit project (dialog)
 +-----------------------------------+
 ```
 
-`[Edit]` and `[Archive]` are only shown to the owner. Archive asks for confirmation.
+`[Edit]` and `[Archive]` are only shown to the owner. Archive asks for confirmation. On an archived project the owner sees `[Restore]` instead (D-47).
 
 ---
 
@@ -126,7 +126,7 @@ Board view (same filters)
 | Comments (2)                                                 |
 |  Alice · Dec 01 10:15                                        |
 |  Can you look at this today?                                 |
-|  Bob · Dec 01 11:02                                          |
+|  Bob · Dec 01 11:02 · edited               [Edit] [Delete]   |  (own comments only)
 |  On it.                                                      |
 |                                                              |
 |  [ Write a comment...                              ]         |

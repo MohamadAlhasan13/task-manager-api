@@ -17,5 +17,10 @@ app:
     secret: ${JWT_SECRET}                    # base64, at least 32 random bytes
 
 server:
-  # Behind an HTTPS proxy / load balancer: trust X-Forwarded-* headers
-  forward-headers-strategy: framework
+  # Behind an HTTPS proxy / load balancer. "native" uses Tomcat's RemoteIpValve: it trusts
+  # X-Forwarded-For / X-Forwarded-Proto only when the request comes from an internal proxy address
+  # (private ranges and localhost by default; override with SERVER_TOMCAT_REMOTEIP_INTERNAL_PROXIES),
+  # and takes the client IP from the right of X-Forwarded-For, the address the proxy appended.
+  # "framework" took the left-most value, which the client writes itself, so anyone could pick a new
+  # IP per request and get around the rate limiter (D-46).
+  forward-headers-strategy: native

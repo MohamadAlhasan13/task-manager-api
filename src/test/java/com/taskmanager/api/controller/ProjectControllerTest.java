@@ -75,6 +75,7 @@ class ProjectControllerTest {
 				.andExpect(status().isUnauthorized());
 		mockMvc.perform(get("/api/projects/" + PROJECT_ID)).andExpect(status().isUnauthorized());
 		mockMvc.perform(post("/api/projects/" + PROJECT_ID + "/archive")).andExpect(status().isUnauthorized());
+		mockMvc.perform(post("/api/projects/" + PROJECT_ID + "/unarchive")).andExpect(status().isUnauthorized());
 	}
 
 	@Test
@@ -152,23 +153,32 @@ class ProjectControllerTest {
 	void patchPassesOnlyTheGivenFieldsAndValidatesThem() throws Exception {
 		when(projectService.update(eq(PROJECT_ID), eq(ME), any())).thenReturn(PROJECT);
 
-		mockMvc.perform(json(patch("/api/projects/" + PROJECT_ID), "{\"description\":\"\"}"))
+		mockMvc.perform(json(patch("/api/projects/" + PROJECT_ID), "{\"description\":\"\",\"version\":0}"))
 				.andExpect(status().isOk());
 		ArgumentCaptor<UpdateProjectRequest> request = ArgumentCaptor.forClass(UpdateProjectRequest.class);
 		verify(projectService).update(eq(PROJECT_ID), eq(ME), request.capture());
 		assertThat(request.getValue().name()).isNull();
 		assertThat(request.getValue().description()).isEmpty();
 
-		mockMvc.perform(json(patch("/api/projects/" + PROJECT_ID), "{\"name\":\" \"}"))
+		mockMvc.perform(json(patch("/api/projects/" + PROJECT_ID), "{\"name\":\" \",\"version\":0}"))
 				.andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.fieldErrors.name").value("must not be blank"));
+	}
+
+	@Test
+	void patchNeedsTheVersion() throws Exception {
+		// D-44: leaving the version out would skip the conflict check, so it is a 400.
+		mockMvc.perform(json(patch("/api/projects/" + PROJECT_ID), "{\"name\":\"X\"}"))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.fieldErrors.version").value("must not be null"));
+		verify(projectService, never()).update(any(), any(), any());
 	}
 
 	@Test
 	void ownerOnlyAndArchivedErrorsKeepTheirStatus() throws Exception {
 		when(projectService.update(eq(PROJECT_ID), eq(ME), any()))
 				.thenThrow(new ForbiddenException("Only the project owner can do this"));
-		mockMvc.perform(json(patch("/api/projects/" + PROJECT_ID), "{\"name\":\"X\"}"))
+		mockMvc.perform(json(patch("/api/projects/" + PROJECT_ID), "{\"name\":\"X\",\"version\":0}"))
 				.andExpect(status().isForbidden())
 				.andExpect(jsonPath("$.message").value("Only the project owner can do this"));
 
@@ -176,6 +186,11 @@ class ProjectControllerTest {
 		mockMvc.perform(post("/api/projects/" + PROJECT_ID + "/archive").with(signedIn()))
 				.andExpect(status().isConflict())
 				.andExpect(jsonPath("$.message").value("Project is already archived"));
+
+		when(projectService.unarchive(PROJECT_ID, ME)).thenThrow(new ConflictException("Project is not archived"));
+		mockMvc.perform(post("/api/projects/" + PROJECT_ID + "/unarchive").with(signedIn()))
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.message").value("Project is not archived"));
 	}
 
 }

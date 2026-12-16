@@ -107,15 +107,15 @@ class ProjectServiceTest {
 		when(access.requireOwnerToChange(project.getId(), owner.getId()))
 				.thenReturn(new ProjectAccess.Access(project, ProjectRole.OWNER));
 
-		service.update(project.getId(), owner.getId(), new UpdateProjectRequest("New name", null));
+		service.update(project.getId(), owner.getId(), new UpdateProjectRequest("New name", null, 0L));
 		assertThat(project.getName()).isEqualTo("New name");
 		assertThat(project.getDescription()).isEqualTo("Old description");
 
-		service.update(project.getId(), owner.getId(), new UpdateProjectRequest(null, "  New description "));
+		service.update(project.getId(), owner.getId(), new UpdateProjectRequest(null, "  New description ", 0L));
 		assertThat(project.getName()).isEqualTo("New name");
 		assertThat(project.getDescription()).isEqualTo("New description");
 
-		service.update(project.getId(), owner.getId(), new UpdateProjectRequest(null, ""));
+		service.update(project.getId(), owner.getId(), new UpdateProjectRequest(null, "", 0L));
 		assertThat(project.getDescription()).isNull();
 	}
 
@@ -141,7 +141,7 @@ class ProjectServiceTest {
 		UUID projectId = UUID.randomUUID();
 		when(access.requireOwnerToChange(any(), any())).thenThrow(new ForbiddenException("Only the project owner"));
 
-		assertThatThrownBy(() -> service.update(projectId, owner.getId(), new UpdateProjectRequest("X", null)))
+		assertThatThrownBy(() -> service.update(projectId, owner.getId(), new UpdateProjectRequest("X", null, 0L)))
 				.isInstanceOf(ForbiddenException.class);
 		verify(projects, never()).flush();
 	}
@@ -161,6 +161,44 @@ class ProjectServiceTest {
 				.thenThrow(new ConflictException(ProjectService.ALREADY_ARCHIVED));
 		assertThatThrownBy(() -> service.archive(project.getId(), owner.getId()))
 				.isInstanceOf(ConflictException.class).hasMessageContaining("already archived");
+	}
+
+	@Test
+	void unarchiveClearsTheFlagForTheOwner() {
+		Project project = project(true);
+		when(access.requireMember(project.getId(), owner.getId()))
+				.thenReturn(new ProjectAccess.Access(project, ProjectRole.OWNER));
+
+		ProjectResponse response = service.unarchive(project.getId(), owner.getId());
+
+		assertThat(project.isArchived()).isFalse();
+		assertThat(response.archived()).isFalse();
+		verify(projects).flush();
+	}
+
+	@Test
+	void unarchiveRefusesAProjectThatIsNotArchivedBeforeCheckingTheRole() {
+		Project project = project(false);
+		User member = user("Member");
+		when(access.requireMember(project.getId(), member.getId()))
+				.thenReturn(new ProjectAccess.Access(project, ProjectRole.MEMBER));
+
+		assertThatThrownBy(() -> service.unarchive(project.getId(), member.getId()))
+				.isInstanceOf(ConflictException.class).hasMessageContaining(ProjectService.NOT_ARCHIVED);
+		verify(projects, never()).flush();
+	}
+
+	@Test
+	void unarchiveIsOwnerOnly() {
+		Project project = project(true);
+		User member = user("Member");
+		when(access.requireMember(project.getId(), member.getId()))
+				.thenReturn(new ProjectAccess.Access(project, ProjectRole.MEMBER));
+
+		assertThatThrownBy(() -> service.unarchive(project.getId(), member.getId()))
+				.isInstanceOf(ForbiddenException.class);
+		assertThat(project.isArchived()).isTrue();
+		verify(projects, never()).flush();
 	}
 
 }

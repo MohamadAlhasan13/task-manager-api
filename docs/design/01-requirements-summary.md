@@ -18,7 +18,7 @@ A web application where users organize projects, assign tasks, track progress an
 | Role | Can do |
 |---|---|
 | **Registered user** | Create projects (and become their owner); see only projects they belong to |
-| **Project owner** | Everything in their project: edit/archive project, manage members, create/edit/assign/delete tasks, change any status, comment |
+| **Project owner** | Everything in their project: edit/archive/restore project, manage members, create/edit/assign/delete tasks, change any status, comment |
 | **Project member** | View the project and its tasks, change the status of tasks **assigned to them**, read and add comments |
 | **Non-member** | Nothing. Project data is invisible (404) |
 
@@ -30,7 +30,7 @@ There is no global administrator in V1.
 | FR-01 | Registration | Name, unique email, password. Validate input, hash password |
 | FR-02 | Login | Returns an expiring JWT. Logout = client forgets the token |
 | FR-03 | Profile | View own profile. Never expose the password hash |
-| FR-04 | Projects | Create, list, view, edit, archive. Name, description, owner, timestamps |
+| FR-04 | Projects | Create, list, view, edit, archive, restore (D-47). Name, description, owner, timestamps |
 | FR-05 | Membership | Owner adds existing users by email and removes members. Owner can't remove themselves. Removing a member unassigns their tasks atomically |
 | FR-06 | Tasks | Owner creates, edits, assigns, deletes. Title required; description, assignee and due date optional. Assignee must be a member |
 | FR-07 | Status | TODO → IN_PROGRESS → DONE. Owner or the assigned member may change it. Members can't edit other fields |
@@ -40,9 +40,10 @@ There is no global administrator in V1.
 | FR-11 | Dashboard | Counts by status, overdue tasks, tasks assigned to me. Overdue = due date before today (UTC) and status ≠ DONE |
 
 ## Business rules
-- Archived projects stay readable but can't be modified (including their tasks, members and comments).
+- Archived projects stay readable but can't be modified (including their tasks, members and comments) until the owner restores them.
 - New tasks start as **TODO**.
 - Deleting a task deletes its comments in the same transaction.
+- Members can edit and delete only their own comments, not other people's (the owner included) (D-48).
 - Non-members can't access any project data.
 - Timestamps are stored in UTC. Due dates are date-only. "Today" is the current UTC date.
 
@@ -61,7 +62,11 @@ There is no global administrator in V1.
 Billing, file uploads, real-time chat, mobile apps, external notifications (email/push). AI features come after the core system is accepted.
 
 ## Open questions for the team lead
-1. Should archived projects be restorable (un-archive)? The spec only mentions archiving. **Assumption:** no un-archive in V1.
-2. Can an owner transfer ownership? **Assumption:** no.
-3. Should members be able to delete or edit their own comments? **Assumption:** no; comments are add-only in V1.
-4. JWT lifetime? **Assumption:** 60 minutes, no refresh token (consistent with "login after reload").
+Answered by the team lead on 2026-12-13 (decision D-47):
+
+| # | Question | Answer |
+|---|---|---|
+| 1 | Should archived projects be restorable (un-archive)? | **Yes.** The owner can restore an archived project, and it can be changed again |
+| 2 | Can an owner transfer ownership? | **No.** The creator stays the owner |
+| 3 | Can members edit or delete their own comments? | **Yes**, their own only, and not on an archived project |
+| 4 | JWT lifetime? | **60 minutes**, no refresh token (as built) |

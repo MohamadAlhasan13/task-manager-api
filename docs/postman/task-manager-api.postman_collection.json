@@ -874,7 +874,7 @@
             "url": "{{baseUrl}}/api/projects/{{projectId}}",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Hijacked\"\n}",
+              "raw": "{\n  \"name\": \"Hijacked\",\n  \"version\": {{currentVersion}}\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -961,7 +961,7 @@
             "url": "{{baseUrl}}/api/projects/{{projectId}}",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Website v2\"\n}",
+              "raw": "{\n  \"name\": \"Website v2\",\n  \"version\": {{currentVersion}}\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1122,7 +1122,7 @@
             "url": "{{baseUrl}}/api/projects/{{projectId}}",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Too late\"\n}",
+              "raw": "{\n  \"name\": \"Too late\",\n  \"version\": {{currentVersion}}\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1163,6 +1163,81 @@
                 "exec": [
                   "pm.test('status 200', () => pm.response.to.have.status(200));",
                   "pm.test('still archived, name unchanged', () => { pm.expect(pm.response.json().archived).to.eql(true); pm.expect(pm.response.json().name).to.eql('Website v2'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Outsider: restore the project (404)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{outsiderToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/projects/{{projectId}}/unarchive"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 404', () => pm.response.to.have.status(404));",
+                  "pm.test('message', () => pm.expect(pm.response.json().message).to.eql(\"Project not found\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Owner: restore the archived project (200)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/projects/{{projectId}}/unarchive"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('not archived', () => pm.expect(pm.response.json().archived).to.eql(false));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Owner: restore again (409)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/projects/{{projectId}}/unarchive"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 409', () => pm.response.to.have.status(409));",
+                  "pm.test('message', () => pm.expect(pm.response.json().message).to.eql(\"Project is not archived\"));"
                 ]
               }
             }
@@ -1395,7 +1470,7 @@
             "url": "{{baseUrl}}/api/tasks/{{taskId}}/status",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"status\": \"IN_PROGRESS\"\n}",
+              "raw": "{\n  \"status\": \"IN_PROGRESS\",\n  \"version\": {{currentVersion}}\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1433,7 +1508,7 @@
             "url": "{{baseUrl}}/api/tasks/{{taskId}}",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"title\": \"Renamed\"\n}",
+              "raw": "{\n  \"title\": \"Renamed\",\n  \"version\": {{currentVersion}}\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1471,7 +1546,7 @@
             "url": "{{baseUrl}}/api/tasks/{{otherTaskId}}/status",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"status\": \"DONE\"\n}",
+              "raw": "{\n  \"status\": \"DONE\",\n  \"version\": {{currentVersion}}\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1636,7 +1711,7 @@
             "url": "{{baseUrl}}/api/tasks/{{taskId}}",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"assigneeId\": null,\n  \"dueDate\": null\n}",
+              "raw": "{\n  \"assigneeId\": null,\n  \"dueDate\": null,\n  \"version\": {{currentVersion}}\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1675,7 +1750,7 @@
             "url": "{{baseUrl}}/api/tasks/{{taskId}}/status",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"status\": \"DONE\"\n}",
+              "raw": "{\n  \"status\": \"DONE\",\n  \"version\": {{currentVersion}}\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1971,6 +2046,45 @@
           ]
         },
         {
+          "name": "Owner: leave the version out (400)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/tasks/{{lockTaskId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Overwrite without looking\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// D-44: the version is required, so there is no \"last write wins\" path.",
+                  "pm.test('status 400', () => pm.response.to.have.status(400));",
+                  "pm.test('version is required', () => pm.expect(pm.response.json().fieldErrors.version).to.eql('must not be null'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "Owner: read the project's version (200)",
           "request": {
             "method": "GET",
@@ -2135,7 +2249,8 @@
                 "exec": [
                   "pm.test('status 201', () => pm.response.to.have.status(201));",
                   "const c = pm.response.json();",
-                  "pm.test('trimmed, with author and time', () => { pm.expect(c.body).to.eql('I can take this one'); pm.expect(c.author.id).to.eql(pm.collectionVariables.get('memberId')); pm.expect(c.createdAt).to.be.a('string'); });"
+                  "pm.test('trimmed, with author and time', () => { pm.expect(c.body).to.eql('I can take this one'); pm.expect(c.author.id).to.eql(pm.collectionVariables.get('memberId')); pm.expect(c.createdAt).to.be.a('string'); });",
+                  "pm.collectionVariables.set('memberCommentId', c.id);"
                 ]
               }
             }
@@ -2261,6 +2376,258 @@
                 "exec": [
                   "pm.test('status 404', () => pm.response.to.have.status(404));",
                   "pm.test('message', () => pm.expect(pm.response.json().message).to.eql('Task not found'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Member: edit their comment (200, marked edited)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{memberToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/tasks/{{otherTaskId}}/comments/{{memberCommentId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"body\": \"I can take this one today\",\n  \"version\": {{currentVersion}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "const c = pm.response.json();",
+                  "pm.test('new text, edited, version 1', () => { pm.expect(c.body).to.eql('I can take this one today'); pm.expect(c.editedAt).to.be.a('string'); pm.expect(c.version).to.eql(1); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Member: edit from an old window, version 0 (409)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{memberToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/tasks/{{otherTaskId}}/comments/{{memberCommentId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"body\": \"Old text\",\n  \"version\": 0\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 409', () => pm.response.to.have.status(409));",
+                  "pm.test('message', () => pm.expect(pm.response.json().message).to.eql(\"This comment was changed since you opened it. Reload it and try again.\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Owner: edit the member's comment (403)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/tasks/{{otherTaskId}}/comments/{{memberCommentId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"body\": \"Owner edit\",\n  \"version\": {{currentVersion}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 403', () => pm.response.to.have.status(403));",
+                  "pm.test('message', () => pm.expect(pm.response.json().message).to.eql(\"Only the author can change this comment\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Owner: delete the member's comment (403)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/tasks/{{otherTaskId}}/comments/{{memberCommentId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 403', () => pm.response.to.have.status(403));",
+                  "pm.test('message', () => pm.expect(pm.response.json().message).to.eql(\"Only the author can change this comment\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Outsider: delete the comment (404)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{outsiderToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/tasks/{{otherTaskId}}/comments/{{memberCommentId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 404', () => pm.response.to.have.status(404));",
+                  "pm.test('message', () => pm.expect(pm.response.json().message).to.eql(\"Task not found\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Member: write a comment to delete (201)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{memberToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/tasks/{{otherTaskId}}/comments",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"body\": \"Wrong task, sorry\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('spareCommentId', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Member: delete their comment (204)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{memberToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/tasks/{{otherTaskId}}/comments/{{spareCommentId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 204', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Member: delete it again (404)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{memberToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/tasks/{{otherTaskId}}/comments/{{spareCommentId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 404', () => pm.response.to.have.status(404));",
+                  "pm.test('message', () => pm.expect(pm.response.json().message).to.eql(\"Comment not found\"));"
                 ]
               }
             }
@@ -2453,6 +2820,44 @@
           ]
         },
         {
+          "name": "Member: edit a comment on an archived project (409)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{memberToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/tasks/{{otherTaskId}}/comments/{{memberCommentId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"body\": \"Too late\",\n  \"version\": {{currentVersion}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 409', () => pm.response.to.have.status(409));",
+                  "pm.test('message', () => pm.expect(pm.response.json().message).to.eql(\"Project is archived and can't be changed\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "Member: comments are still readable (200)",
           "request": {
             "method": "GET",
@@ -2501,8 +2906,121 @@
               }
             }
           ]
+        },
+        {
+          "name": "Member: restore the project (403)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{memberToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/projects/{{taskProjectId}}/unarchive"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 403', () => pm.response.to.have.status(403));",
+                  "pm.test('message', () => pm.expect(pm.response.json().message).to.eql(\"Only the project owner can do this\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Owner: restore the project (200)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/projects/{{taskProjectId}}/unarchive"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('not archived', () => pm.expect(pm.response.json().archived).to.eql(false));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Member: comment on the restored project (201)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{memberToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/tasks/{{otherTaskId}}/comments",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"body\": \"Back in business\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 201', () => pm.response.to.have.status(201));",
+                  "pm.test('body', () => pm.expect(pm.response.json().body).to.eql('Back in business'));"
+                ]
+              }
+            }
+          ]
         }
       ]
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// D-44: every PATCH sends the version of the item it last saw. Requests that use {{currentVersion}}",
+          "// get the latest version this run has seen for the last id in their URL: the task, project or comment (0 if none yet).",
+          "const ids = pm.variables.replaceIn(pm.request.url.toString()).match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g);",
+          "if (ids) pm.variables.set('currentVersion', pm.collectionVariables.get('version:' + ids[ids.length - 1]) ?? 0);"
+        ]
+      }
+    },
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Remember the latest version of every task and project the API returns (used by {{currentVersion}}).",
+          "let body; try { body = pm.response.json(); } catch (e) { body = null; }",
+          "if (body && body.id && typeof body.version === 'number') pm.collectionVariables.set('version:' + body.id, body.version);"
+        ]
+      }
     }
   ]
 }

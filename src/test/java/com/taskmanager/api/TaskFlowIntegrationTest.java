@@ -107,12 +107,12 @@ class TaskFlowIntegrationTest {
 		String bobsTask = createTask("{\"title\":\"Bob's task\",\"assigneeId\":\"%s\"}".formatted(bob.id()));
 		String unassigned = createTask("{\"title\":\"Nobody's task\"}");
 
-		Response moved = api.patch("/api/tasks/" + bobsTask + "/status", "{\"status\":\"IN_PROGRESS\"}", bob);
+		Response moved = api.patchCurrent("/api/tasks/" + bobsTask + "/status", "{\"status\":\"IN_PROGRESS\"}", bob);
 		assertThat(moved.status()).isEqualTo(200);
 		assertThat(moved.json().get("status").asString()).isEqualTo("IN_PROGRESS");
 
-		assertThat(api.patch("/api/tasks/" + bobsTask, "{\"title\":\"Renamed\"}", bob).status()).isEqualTo(403);
-		assertThat(api.patch("/api/tasks/" + unassigned + "/status", "{\"status\":\"DONE\"}", bob).status())
+		assertThat(api.patchCurrent("/api/tasks/" + bobsTask, "{\"title\":\"Renamed\"}", bob).status()).isEqualTo(403);
+		assertThat(api.patchCurrent("/api/tasks/" + unassigned + "/status", "{\"status\":\"DONE\"}", bob).status())
 				.isEqualTo(403);
 		assertThat(api.post(tasks(), "{\"title\":\"x\"}", bob).status()).isEqualTo(403);
 		assertThat(api.delete("/api/tasks/" + bobsTask, bob).status()).isEqualTo(403);
@@ -129,7 +129,7 @@ class TaskFlowIntegrationTest {
 		assertThat(get.status()).isEqualTo(404);
 		assertThat(get.json().get("message").asString()).isEqualTo("Task not found");
 		assertThat(api.get(tasks(), outsider).status()).isEqualTo(404);
-		assertThat(api.patch("/api/tasks/" + task + "/status", "{\"status\":\"DONE\"}", outsider).status())
+		assertThat(api.patchCurrent("/api/tasks/" + task + "/status", "{\"status\":\"DONE\"}", outsider).status())
 				.isEqualTo(404);
 		assertThat(api.delete("/api/tasks/" + task, outsider).status()).isEqualTo(404);
 		assertThat(api.get("/api/tasks/" + UUID.randomUUID(), owner).status()).isEqualTo(404);
@@ -140,7 +140,7 @@ class TaskFlowIntegrationTest {
 		String task = createTask("{\"title\":\"Ship\",\"description\":\"Soon\",\"priority\":\"HIGH\",\"dueDate\":\"%s\",\"assigneeId\":\"%s\"}"
 				.formatted(TODAY.plusDays(3), bob.id()));
 
-		Response updated = api.patch("/api/tasks/" + task, "{\"assigneeId\":null,\"dueDate\":null}", owner);
+		Response updated = api.patchCurrent("/api/tasks/" + task, "{\"assigneeId\":null,\"dueDate\":null}", owner);
 
 		assertThat(updated.status()).isEqualTo(200);
 		JsonNode body = updated.json();
@@ -152,7 +152,7 @@ class TaskFlowIntegrationTest {
 		assertThat(jdbc.queryForObject("SELECT assignee_id IS NULL AND due_date IS NULL FROM tasks WHERE id = ?",
 				Boolean.class, UUID.fromString(task))).isTrue();
 
-		assertThat(api.patch("/api/tasks/" + task, "{\"title\":null}", owner).status()).isEqualTo(400);
+		assertThat(api.patchCurrent("/api/tasks/" + task, "{\"title\":null}", owner).status()).isEqualTo(400);
 	}
 
 	@Test
@@ -163,7 +163,7 @@ class TaskFlowIntegrationTest {
 		assertThat(api.get("/api/tasks/" + late, owner).json().get("overdue").asBoolean()).isTrue();
 		assertThat(api.get("/api/tasks/" + dueToday, owner).json().get("overdue").asBoolean()).isFalse();
 
-		Response done = api.patch("/api/tasks/" + late + "/status", "{\"status\":\"DONE\"}", owner);
+		Response done = api.patchCurrent("/api/tasks/" + late + "/status", "{\"status\":\"DONE\"}", owner);
 		assertThat(done.json().get("overdue").asBoolean()).isFalse();
 	}
 
@@ -232,8 +232,8 @@ class TaskFlowIntegrationTest {
 		assertThat(api.post("/api/projects/" + projectId + "/archive", null, owner).status()).isEqualTo(200);
 
 		assertThat(api.post(tasks(), "{\"title\":\"x\"}", owner).status()).isEqualTo(409);
-		assertThat(api.patch("/api/tasks/" + task, "{\"title\":\"y\"}", owner).status()).isEqualTo(409);
-		assertThat(api.patch("/api/tasks/" + task + "/status", "{\"status\":\"DONE\"}", bob).status()).isEqualTo(409);
+		assertThat(api.patchCurrent("/api/tasks/" + task, "{\"title\":\"y\"}", owner).status()).isEqualTo(409);
+		assertThat(api.patchCurrent("/api/tasks/" + task + "/status", "{\"status\":\"DONE\"}", bob).status()).isEqualTo(409);
 		assertThat(api.delete("/api/tasks/" + task, owner).status()).isEqualTo(409);
 		assertThat(api.get("/api/tasks/" + task, bob).status()).isEqualTo(200);
 		assertThat(titles(api.get(tasks(), bob))).containsExactly("Frozen");

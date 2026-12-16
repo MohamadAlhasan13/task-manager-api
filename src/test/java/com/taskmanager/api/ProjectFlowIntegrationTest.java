@@ -128,10 +128,14 @@ class ProjectFlowIntegrationTest {
 		assertThat(ids(memberList.json(), "userId")).containsExactly(owner.id().toString(), member.id().toString());
 		assertThat(memberList.json().get(0).get("owner").asBoolean()).isTrue();
 
-		Response edit = api.patch(project(), "{\"name\":\"Hijacked\"}", member);
+		Response edit = api.patchCurrent(project(), "{\"name\":\"Hijacked\"}", member);
 		assertThat(edit.status()).isEqualTo(403);
 		assertThat(edit.json().get("message").asString()).isEqualTo("Only the project owner can do this");
 		assertThat(api.post(project() + "/archive", null, member).status()).isEqualTo(403);
+		assertThat(api.post(project() + "/archive", null, owner).status()).isEqualTo(200);
+		assertThat(api.post(project() + "/unarchive", null, member).status()).isEqualTo(403);
+		assertThat(api.get(project(), owner).json().get("archived").asBoolean()).isTrue();
+		assertThat(api.post(project() + "/unarchive", null, owner).status()).isEqualTo(200);
 		assertThat(api.post(members(), "{\"email\":\"%s\"}".formatted(outsider.email()), member).status())
 				.isEqualTo(403);
 		assertThat(api.delete(members() + "/" + owner.id(), member).status()).isEqualTo(403);
@@ -142,8 +146,9 @@ class ProjectFlowIntegrationTest {
 	void nonMembersGet404ForEverythingLikeAMissingProject() throws Exception {
 		List<Response> responses = List.of(
 				api.get(project(), outsider),
-				api.patch(project(), "{\"name\":\"X\"}", outsider),
+				api.patchCurrent(project(), "{\"name\":\"X\"}", outsider),
 				api.post(project() + "/archive", null, outsider),
+				api.post(project() + "/unarchive", null, outsider),
 				api.get(members(), outsider),
 				api.post(members(), "{\"email\":\"%s\"}".formatted(outsider.email()), outsider),
 				api.delete(members() + "/" + member.id(), outsider),
@@ -160,17 +165,17 @@ class ProjectFlowIntegrationTest {
 	void ownerCanEditOnlyTheFieldsSent() throws Exception {
 		String before = api.get(project(), owner).json().get("updatedAt").asString();
 
-		Response renamed = api.patch(project(), "{\"name\":\"  Website v2 \"}", owner);
+		Response renamed = api.patchCurrent(project(), "{\"name\":\"  Website v2 \"}", owner);
 		assertThat(renamed.status()).isEqualTo(200);
 		assertThat(renamed.json().get("name").asString()).isEqualTo("Website v2");
 		assertThat(renamed.json().get("description").asString()).isEqualTo("Redesign");
 		assertThat(renamed.json().get("updatedAt").asString()).isNotEqualTo(before);
 
-		Response cleared = api.patch(project(), "{\"description\":\"\"}", owner);
+		Response cleared = api.patchCurrent(project(), "{\"description\":\"\"}", owner);
 		assertThat(cleared.json().get("name").asString()).isEqualTo("Website v2");
 		assertThat(cleared.json().has("description") && !cleared.json().get("description").isNull()).isFalse();
 
-		assertThat(api.patch(project(), "{\"name\":\"\"}", owner).status()).isEqualTo(400);
+		assertThat(api.patchCurrent(project(), "{\"name\":\"\"}", owner).status()).isEqualTo(400);
 	}
 
 	@Test
@@ -239,11 +244,11 @@ class ProjectFlowIntegrationTest {
 		assertThat(again.json().get("message").asString()).isEqualTo("Project is already archived");
 
 		List<Response> changes = List.of(
-				api.patch(project(), "{\"name\":\"X\"}", owner),
+				api.patchCurrent(project(), "{\"name\":\"X\"}", owner),
 				api.post(members(), "{\"email\":\"%s\"}".formatted(outsider.email()), owner),
 				api.delete(members() + "/" + member.id(), owner),
 				// Archived is checked before the role, so a member also gets 409 here.
-				api.patch(project(), "{\"name\":\"X\"}", member));
+				api.patchCurrent(project(), "{\"name\":\"X\"}", member));
 		assertThat(changes).allSatisfy(response -> {
 			assertThat(response.status()).isEqualTo(409);
 			assertThat(response.json().get("message").asString()).isEqualTo("Project is archived and can't be changed");
@@ -254,6 +259,31 @@ class ProjectFlowIntegrationTest {
 		assertThat(api.get(members(), member).json()).hasSize(2);
 		assertThat(api.get(project(), outsider).status()).isEqualTo(404);
 		assertThat(api.get(project(), owner).json().get("name").asString()).isEqualTo("Website");
+	}
+
+	@Test
+	void theOwnerCanRestoreAnArchivedProjectAndChangeItAgain() throws Exception {
+		Response notArchived = api.post(project() + "/unarchive", null, owner);
+		assertThat(notArchived.status()).isEqualTo(409);
+		assertThat(notArchived.json().get("message").asString()).isEqualTo("Project is not archived");
+
+		assertThat(api.post(project() + "/archive", null, owner).status()).isEqualTo(200);
+		Response restored = api.post(project() + "/unarchive", null, owner);
+		assertThat(restored.status()).isEqualTo(200);
+		assertThat(restored.json().get("archived").asBoolean()).isFalse();
+
+		Response again = api.post(project() + "/unarchive", null, owner);
+		assertThat(again.status()).isEqualTo(409);
+		assertThat(again.json().get("message").asString()).isEqualTo("Project is not archived");
+
+		// Changes work again, for the owner and for members, and the list filter follows.
+		Response edit = api.patchCurrent(project(), "{\"name\":\"Website v2\"}", owner);
+		assertThat(edit.status()).isEqualTo(200);
+		assertThat(edit.json().get("name").asString()).isEqualTo("Website v2");
+		assertThat(api.post(members(), "{\"email\":\"%s\"}".formatted(outsider.email()), owner).status())
+				.isEqualTo(201);
+		assertThat(ids(api.get("/api/projects?archived=true", owner).json(), "id")).doesNotContain(projectId);
+		assertThat(ids(api.get("/api/projects?archived=false", owner).json(), "id")).contains(projectId);
 	}
 
 }

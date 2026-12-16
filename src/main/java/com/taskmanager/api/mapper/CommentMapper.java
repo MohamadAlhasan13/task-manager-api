@@ -15,7 +15,7 @@ public class CommentMapper {
 
 	public CommentResponse toResponse(Comment comment) {
 		return new CommentResponse(comment.getId(), comment.getBody(), projectMapper.toSummary(comment.getAuthor()),
-				comment.getCreatedAt());
+				comment.getCreatedAt(), comment.getEditedAt(), comment.getVersion());
 	}
 
 }
