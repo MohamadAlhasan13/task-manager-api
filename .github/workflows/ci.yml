@@ -32,7 +32,7 @@ jobs:
       # (run 48347981163 failed that way on unchanged code). Keep the download between runs,
       # and retry it a few times before the build starts.
       - name: Cache the Maven distribution
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         with:
           path: ~/.m2/wrapper
           key: maven-wrapper-${{ hashFiles('.mvn/wrapper/maven-wrapper.properties') }}
@@ -87,7 +87,7 @@ jobs:
       # (run 48347981163 failed that way on unchanged code). Keep the download between runs,
       # and retry it a few times before the build starts.
       - name: Cache the Maven distribution
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         with:
           path: ~/.m2/wrapper
           key: maven-wrapper-${{ hashFiles('.mvn/wrapper/maven-wrapper.properties') }}
