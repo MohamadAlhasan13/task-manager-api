@@ -23,7 +23,7 @@ import org.springframework.test.context.MergedContextConfiguration;
  * <ul>
  * <li>the {@code prod} profile is active, or</li>
  * <li>a {@link DataSource} points anywhere other than this machine (Testcontainers and the
- * docker-compose database are on localhost; Supabase is not).</li>
+ * local Supabase dev database are on localhost; the Supabase cloud database is not).</li>
  * </ul>
  * Surefire also removes the production variables ({@code DB_URL}, {@code DB_PASSWORD}, ...) from the
  * test JVM (see {@code pom.xml}), so the two layers don't depend on each other. Decision D-40.
@@ -43,7 +43,7 @@ public class TestDatabaseGuard implements ContextCustomizerFactory {
 					"Tests must not run with the 'prod' profile. Unset SPRING_PROFILES_ACTIVE before running the tests.");
 		}
 		if (jdbcUrl != null && !isLocal(hostOf(jdbcUrl))) {
-			throw new IllegalStateException("Tests may only use a local test database (Testcontainers or docker-compose), "
+			throw new IllegalStateException("Tests may only use a local test database (Testcontainers or the local Supabase), "
 					+ "but the DataSource points to host '" + hostOf(jdbcUrl) + "'.");
 		}
 	}

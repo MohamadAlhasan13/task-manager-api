@@ -49,13 +49,13 @@ Hibernate only validates the schema (`ddl-auto: validate`) and never changes it.
 | File | Used when | Database |
 |---|---|---|
 | `application.yml` | Always | Shared settings only (JPA, Flyway, port, error output). No connection details. |
-| `application-local.yml` | Default (no `SPRING_PROFILES_ACTIVE`) | docker-compose Postgres on `localhost:5433`, user/password `taskmanager`. Override with `LOCAL_DB_URL`, `LOCAL_DB_USERNAME`, `LOCAL_DB_PASSWORD`. |
+| `application-local.yml` | Default (no `SPRING_PROFILES_ACTIVE`) | The project's local Supabase database on `localhost:54322`, database `postgres`, user/password `postgres` (the Supabase CLI's standard local values). Override with `LOCAL_DB_URL`, `LOCAL_DB_USERNAME`, `LOCAL_DB_PASSWORD`. |
 | `application-prod.yml` | `SPRING_PROFILES_ACTIVE=prod` | Supabase. `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` and `FRONTEND_ORIGIN` are **required** and have no defaults, so a missing value stops startup. |
 
 The local profile reads `LOCAL_DB_*` rather than `DB_*`. A machine-wide `DB_PASSWORD` set for another project can't break local runs, and the local profile can never reach the production database by accident. `.env.example` lists every variable. Spring doesn't load that file itself: set the variables in your shell, your IntelliJ run configuration or your hosting platform.
 
 ## Running locally
-1. Start the database: `docker compose up -d` (Postgres 17 on port 5433).
+1. Start the database: with Docker Desktop running, `npx supabase start` in this folder. It starts a local Supabase just for this project (settings in [supabase/config.jsonc](supabase/config.jsonc)): PostgreSQL 17 on port 54322 and **Supabase Studio at http://localhost:54323**, whose Table Editor shows the tables and rows. Only the database, its API gateway and Studio run; auth, storage, realtime and the other Supabase services are switched off because the app doesn't use them. The first start downloads the images and takes a few minutes. `npx supabase stop` stops it and keeps the data.
 2. Start the API. No environment variables are needed:
    ```
    ./mvnw spring-boot:run
@@ -63,7 +63,9 @@ The local profile reads `LOCAL_DB_*` rather than `DB_*`. A machine-wide `DB_PASS
    If something else already uses port 8080, pick another one: `PORT=8081 ./mvnw spring-boot:run` (bash) or `$env:PORT=8081; ./mvnw spring-boot:run` (PowerShell).
 3. Check it: `GET http://localhost:8080/api/health` returns `{"status":"UP",...}`. Any other `/api/**` URL returns 401 with a JSON error.
 4. **With the frontend:** in `task-manager-web`, `npm run seed:demo` fills this database with demo accounts and projects through the API, and `npm run dev:api` starts the screens against it (see the frontend README, "Running against the real API"). The local profile already allows the dev server's origin, `http://localhost:5173`.
-5. **Start over:** `docker compose down -v` deletes the local data; the next start of the API creates the schema again.
+5. **Start over:** `npx supabase db reset` empties the local database; the next start of the API creates the schema again.
+
+Flyway, not the Supabase CLI, owns the schema: the CLI's own migrations and seed are switched off in `supabase/config.jsonc`, and the tables live in the `public` schema.
 
 ## Authentication
 | Endpoint | Body | Result |
@@ -187,7 +189,7 @@ The integration tests use a throwaway PostgreSQL container (Testcontainers), so 
 **Test and production databases are kept apart** (decision D-40):
 - Surefire removes `SPRING_PROFILES_ACTIVE`, `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` and `JWT_SECRET` from the test JVM, so production settings in your shell are never seen by the tests.
 - `TestDatabaseGuard` (registered for every Spring test in `src/test/resources/META-INF/spring.factories`) stops a test context that has the `prod` profile or a DataSource on any host other than this machine. `TestDatabaseGuardTest` checks that a Supabase URL is refused.
-- Every integration test gets its own throwaway Testcontainers database, separate from the docker-compose dev database (port 5433) and from Supabase. CI has no Supabase credentials at all.
+- Every integration test gets its own throwaway Testcontainers database, separate from the local Supabase dev database (port 54322) and from the Supabase cloud database. CI has no Supabase credentials at all.
 
 Mockito is loaded as a JVM agent by surefire (see `pom.xml`), so tests don't print the self-attach warning.
 

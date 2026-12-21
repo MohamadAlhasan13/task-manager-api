@@ -41,7 +41,7 @@ class TaskManagerApiApplicationTests {
 	void usesTheTestContainerNotTheDevelopmentDatabase() throws Exception {
 		try (var connection = dataSource.getConnection()) {
 			String url = connection.getMetaData().getURL();
-			assertThat(url).startsWith("jdbc:postgresql://").doesNotContain(":5433/");
+			assertThat(url).startsWith("jdbc:postgresql://").doesNotContain(":54322/");
 		}
 		assertThat(new JdbcTemplate(dataSource).queryForObject("select 1", Integer.class)).isEqualTo(1);
 	}

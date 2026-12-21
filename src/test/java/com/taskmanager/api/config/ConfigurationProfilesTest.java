@@ -31,10 +31,10 @@ class ConfigurationProfilesTest {
 	}
 
 	@Test
-	void localProfileUsesTheDockerComposeDatabase() throws IOException {
+	void localProfileUsesTheLocalSupabaseDatabase() throws IOException {
 		Map<String, Object> local = load("application-local.yml");
 
-		assertThat(local.get("spring.datasource.url").toString()).contains("localhost:5433/taskmanager");
+		assertThat(local.get("spring.datasource.url").toString()).contains("localhost:54322/postgres");
 		// Must not read the generic DB_* variables, which may belong to other projects on the machine.
 		assertThat(local.values()).noneMatch(v -> v.toString().contains("${DB_"));
 		// The development signing key never comes from the production variable.

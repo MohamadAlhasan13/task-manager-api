@@ -120,19 +120,19 @@ Supabase Row Level Security is **not** used for this authorization (spec: don't 
 ## Environments
 | Environment | Frontend | API | Database |
 |---|---|---|---|
-| Local development | `npm run dev` on :5173 | `mvnw spring-boot:run` (:8080, or :8081 on the dev laptop) | Docker PostgreSQL 17 (:5433) or a Supabase dev project |
+| Local development | `npm run dev` on :5173 | `mvnw spring-boot:run` (:8080, or :8081 on the dev laptop) | Local Supabase (`npx supabase start`): PostgreSQL 17 on :54322, Studio on :54323 |
 | Automated tests | Vitest + jsdom | JUnit + Mockito; Testcontainers | Throwaway PostgreSQL container per test run |
 | Test deployment (Phase 6) | Static build behind HTTPS | Docker image behind HTTPS | Supabase test project |
 
 Production deployment needs explicit approval (spec section 18).
 
 ## Configuration and secrets
-The API has two Spring profiles. `local` is the default and uses the docker-compose database. `prod` uses Supabase and is selected with `SPRING_PROFILES_ACTIVE=prod`.
+The API has two Spring profiles. `local` is the default and uses the project's local Supabase database. `prod` uses Supabase and is selected with `SPRING_PROFILES_ACTIVE=prod`.
 
 | Variable | Used by | Profile | Example |
 |---|---|---|---|
 | `SPRING_PROFILES_ACTIVE` | API | all | unset (= `local`) or `prod` |
-| `LOCAL_DB_URL`, `LOCAL_DB_USERNAME`, `LOCAL_DB_PASSWORD` | API | local (optional) | default `jdbc:postgresql://localhost:5433/taskmanager`, `taskmanager`/`taskmanager` |
+| `LOCAL_DB_URL`, `LOCAL_DB_USERNAME`, `LOCAL_DB_PASSWORD` | API | local (optional) | default `jdbc:postgresql://localhost:54322/postgres`, `postgres`/`postgres` |
 | `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | API | prod (**required**) | Supabase JDBC connection |
 | `DB_POOL_SIZE` | API | prod (optional) | `5` |
 | `JWT_SECRET` | API | prod (**required**) | base64 of 32+ random bytes (`openssl rand -base64 32`); startup fails if missing or too short |
