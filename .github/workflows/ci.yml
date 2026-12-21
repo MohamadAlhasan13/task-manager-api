@@ -65,13 +65,13 @@ jobs:
       postgres:
         image: postgres:17-alpine
         env:
-          POSTGRES_DB: taskmanager
-          POSTGRES_USER: taskmanager
-          POSTGRES_PASSWORD: taskmanager
+          POSTGRES_DB: postgres
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
         ports:
-          - 5433:5432   # same as docker-compose.yml, so the default "local" profile connects
+          - 54322:5432   # same port and credentials as local Supabase, so the default "local" profile connects
         options: >-
-          --health-cmd "pg_isready -U taskmanager -d taskmanager"
+          --health-cmd "pg_isready -U postgres -d postgres"
           --health-interval 5s --health-timeout 3s --health-retries 10
     steps:
       - uses: actions/checkout@v5
