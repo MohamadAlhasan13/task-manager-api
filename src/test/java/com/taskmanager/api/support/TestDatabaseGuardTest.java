@@ -12,7 +12,7 @@ class TestDatabaseGuardTest {
 
 	@Test
 	void localDatabasesAreAllowed() {
-		assertThatCode(() -> TestDatabaseGuard.check(LOCAL, "jdbc:postgresql://localhost:5433/taskmanager"))
+		assertThatCode(() -> TestDatabaseGuard.check(LOCAL, "jdbc:postgresql://localhost:54322/postgres"))
 				.doesNotThrowAnyException();
 		assertThatCode(() -> TestDatabaseGuard.check(LOCAL, "jdbc:postgresql://127.0.0.1:49153/test?loggerLevel=OFF"))
 				.doesNotThrowAnyException();
